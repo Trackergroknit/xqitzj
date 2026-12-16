@@ -1,0 +1,1076 @@
+# The minimum reach of each proof harness: the fewest program locations it
+# must reach at its configured bound. This file and proof/coverage.py call
+# that number the harness's floor. `cbmc --cover location` measures the
+# reach, under the same --unwind, --unwindset and -D flags the harness's
+# launch line proves under.
+# A harness fails when it reaches fewer locations than its floor. Code
+# that the harness never enters adds locations to its goto model and
+# lowers its share, but leaves the count as it was, so it fails nothing.
+# Until https://github.com/c4milo/chapulin/issues/197 a floor was that
+# share, and each new location outside a harness's path made a floor
+# fail. The notes below that give a percentage date from then. The
+# counts came from nightly run 40853232504 on 8834adf5.
+# The numbers are the nightly runner's (ubuntu, the pinned cbmc): a
+# macOS build of the same harness carries a few more or fewer locations
+# in its goto model, so a count measured there can sit a few locations
+# off the runner's reading. Record what the nightly's own table prints,
+# not a local measurement.
+# proof/coverage.py builds that command from proof/run.sh: the launch
+# line's own sources and flags, then the -D flags launch() adds to that
+# harness. Those are -DCH_RAND_EXTERN, and -DCH_NATIVE_WIDEMUL for each
+# harness outside a host object, whose launch line does not pass
+# -DCH_CPU_RUNTIME. `python3 -u proof/coverage.py --reach --only NAME`
+# measures one harness that way and prints the command it ran, so a
+# floor recorded by hand and the nightly's number come from one command.
+# From 6552715, which added -DCH_NATIVE_WIDEMUL to launch(), until
+# https://github.com/c4milo/chapulin/issues/113 the cover command left
+# that define out, so the nightly measured poly1305 on ct.h's 16x16
+# decomposition and held it to a floor recorded on the native multiply
+# its proof compiles. `--cover location` counts basic blocks, and each
+# form of ct_widemul is one block, so poly1305 measured 149 of 158
+# (94.3%) under both commands on 2026-09-02: the fix moved the command,
+# not a floor.
+#
+# The define dropped out a second time. 82a1e071 moved it from launch()'s
+# args to its widemul_def on 2026-10-03, and proof/coverage.py read args
+# alone until 2026-10-17. Without the define, seven x25519 harnesses
+# counted one more location of ct.h's 16x16 decomposition, and reached
+# one or two more. Run 39059024456 read x25519_tail at 52.6% (110/209)
+# that way. With the define, run 39075335784 read 52.2% (108/207), the
+# floor that bea733df recorded under the define. No other count moved:
+# for every other harness that both runs measured, they printed the same
+# number.
+#
+# The cover command also passes --slice-formula, as run.sh does for every
+# proof. Until 2026-10-01 it did not, so a cover formula kept every value
+# a harness computes and no goal reads, such as the bytes a builder
+# copies into its output, and hello_build_suite's formula needed more
+# memory than the runner has (https://github.com/c4milo/chapulin/issues/163).
+# The slicer drops only those values, so no count moved. In an ubuntu
+# 24.04 amd64 container with the pinned cbmc, the sliced command printed
+# the last nightly's number for 89 of the 117 harnesses outside the
+# no-floor list. Of the other 28, 4 were new, and 24 had sources that
+# changed after that nightly; for each of those 24 the sliced and
+# unsliced commands gave the same count. That fix also moved the command,
+# not a floor.
+#
+# Why a floor rather than a threshold: a harness that stubs its dependencies
+# legitimately reaches less of its translation unit than one that compiles
+# them concretely, so there is no single number that is right for all of
+# them. What is always wrong is a harness reaching less than it used to,
+# because that means a bound shrank below the code the harness names and the
+# proof still reports success. That is the failure this file exists to
+# catch, and it is not hypothetical: 7206f4c and 93e9504 both shipped
+# proofs that passed while proving less than they claimed.
+#
+# One "name percent" line per harness, and an optional budget=SECONDS field
+# for a harness whose cover run needs longer than proof/coverage.py's
+# REACH_BUDGET_S. An optional solver=cadical field names the SAT solver of
+# a harness whose cover run does not converge on cbmc's default solver,
+# MiniSat 2. REACH_SOLVERS in proof/coverage.py says why the field exists
+# and why CaDiCaL is not the default. An optional object_bits=N field
+# gives the cover command --object-bits N, for a harness whose cover run
+# stops on cbmc's "too many addressed objects" while its proof does not.
+# proof/coverage.py says why that field changes no count. A harness
+# absent from this file is measured and reported but carries no floor;
+# the nightly publishes the table, so adding a line is a matter of
+# copying the number it printed.
+# The table is on the run page of the nightly's merge-reach-table job,
+# which joins the parts that the three proof-reach jobs measure.
+# Lower a floor only with the reason in the commit body.
+#
+# See https://github.com/c4milo/chapulin/issues/55.
+
+# Measured with cbmc 6.11.0, the version CI pins.
+#
+# certparse and hybrid_secret fell a tenth and three tenths on 2026-09-18
+# because their goto models grew, not because the bound entered less. Both
+# reach the same count they did at 4e9367a: certparse 89 locations, of 305
+# then and 306 now; hybrid_secret 55, of 272 then and 277 now. What each
+# gained is proved elsewhere. certparse gained parse_alpn, which
+# handshake_parser.c declares beside the certificate parser and the
+# eeparse_alpn launch line proves. hybrid_secret gained the five locations
+# of the require_pq check at handshake.c:238-247, which the harness
+# includes through handshake.c and does not enter; proof/key_share_harness.c
+# proves that comparison and six test files drive it. The counts here come
+# from each launch line's own --cover location command on arm64 macOS; the
+# percentages below are the nightly's.
+#
+# hybrid_secret fell again, from 19.9 to 17.2, for the same reason. It
+# reaches the same 55 locations, now of 320 rather than 277, and the same
+# ones: main's 19, all 10 of hybrid_secret's, and the stubs'. 33978f6
+# moved the flight handlers and hybrid_secret out of handshake.c into
+# handshake_flight.c, and the harness includes both files. The split added
+# 43 locations to the handlers and the driver, and the harness enters
+# none of them. The handshake_psk and handshake_pin launch lines link
+# handshake_flight.c and prove the handlers.
+#
+# On 2026-10-18, 145 harnesses with no floor took the number that nightly
+# run 39109704185 printed for each, at 14bcfc6d. Their lines carry no
+# comment of their own. Four of them reach less than 20%, because each
+# includes whole files and calls a small part of them. Each reaches every
+# location of the functions that it calls (run 39117830669):
+#   - mlkem_basemul reaches 37 of 285: the 9 of its own file, and the 28
+#     of mlk_poly_basemul and the three functions below it.
+#   - x25519_wide_sqr reaches 48 of 287: the 8 of main, and the 40 of sqr
+#     and the two functions below it. It reaches 53 of 436 since
+#     docs/decisions.md 152, for the reason given above its floor below.
+#   - rsa_avx2_number reaches 64 of 549: the 27 of main and the stubs that
+#     write its inputs, and the 37 of the three conversions and the
+#     functions below them. No lane operation runs.
+#     rsa_avx2_number_webpki, the same harness up to 64 words, reaches 64
+#     of 561.
+# srv_parser_frozen reaches 40.7% where srv_parser_walk reaches 78.6%,
+# because it drives the duplicate check and the walk of the frozen digest
+# alone. The rest of srv_parser.c is the walk harness's.
+# rsa_ifma_sign_wipe, rsa_ifma_sign_wipe_webpki and srv_parser_count took
+# their floors from the same run. The comment above each of their lines
+# says why its reach is low.
+
+aead 121
+aead_forge 133
+aead_overlap 121
+aes_extern 43
+aes_runtime 212
+aes_traffic 90
+base64 32
+buf 129
+certparse 89
+certparse_webpki 93
+certverify_webpki 176
+# ch_fail (docs/decisions.md 164): floor from GitHub run 40853232504 of
+# 2026-10-29 (nightly on 8834adf5). It compiles all of tls_write.c and
+# calls ch_fail alone, so the locations of ch_write and ch_writable_len
+# stay out of its reach.
+ch_fail 38
+chacha20 106
+ct 39
+ct_wipe 25
+ct_wipe_u32 25
+ctwidemul 26
+drbg 67
+# eeparse_webpki fell from 29.5 to 29.4 when handshake_parser.c gained
+# parse_alpn: this harness drives the block with an empty ALPN offer, so
+# that function's locations are in its goto model and out of its reach.
+# eeparse_alpn is the harness that reaches them, and it carries its own
+# floor below.
+eeparse_webpki 128
+eeparse_alpn 76
+# epoch: handshake_auth.c now calls transcript.h's inline transcript
+# functions, whose locations join this harness's goto model and sit
+# outside the epoch arm it drives, so the share fell with the arm reached
+# whole. Local reading after that change, cbmc 6.11.0 on arm64 macOS.
+epoch 53
+gcm_avx512_wipe 70
+gcm_avx512_wipe_quic 60
+handshake_groups 198
+# handshake_post sat in the no-floor list below, from cover runs before
+# the cover command passed --slice-formula. On 2026-10-21 the runner
+# measured it in 515 s at 1.68 GB resident: 59.5% (238/400), every
+# location of the trust code of docs/decisions.md 142 among them. At
+# e1db679b, before that code, it read 51.0% (172/337) in 666 s.
+handshake_post 238
+handshake_record 203
+hello_build 150
+# hello_build_suite and hello_build_webpki took their floors on 2026-10-01
+# from an ubuntu 24.04 amd64 container with the pinned cbmc .deb, before
+# any nightly printed them: the runner died on the first one's cover run
+# on three nights, and the second one was skipped for its cost until the
+# command sliced its formula. The container builds the runner's goto
+# models: aead at 302eaa3 measured 111 of 114 there, the runner's 97.4%.
+hello_build_suite 267
+hello_build_webpki 233
+hkdf 68
+hkdf384 115
+hybrid_secret 69
+# io_send fell from 42.1 (24/57) to 33.3 (24/72) in GitHub run 40853232504
+# of 2026-10-29. docs/decisions.md 166 put check_body and rec_body_max
+# into io.c. The harness compiles io.c and calls io_send alone, so their
+# 16 locations stay out of its reach, and io_read_record lost one. The
+# harness reaches the same 24 locations. The io harness proves io_read_record.
+io_send 24
+key_share 70
+key_share_webpki 121
+keysched 141
+keysched384 143
+mlkem_basemul 37
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+p256_ecdh 146
+p256_field 274
+p256_mul 13
+p256_point 174
+# docs/decisions.md 153 put p256_point_on_curve into p256_point.c, 15
+# locations that p256_point_ladder compiles and does not call, so its
+# share fell from 99 of 193 to 99 of 208 with no location less reached.
+# GitHub run 40853232504 of 2026-10-29 (nightly on 8834adf5) read the same
+# 47.6 that proof/coverage.py --reach --only read on arm64 macOS.
+p256_point_ladder 99
+p256_scalar 252
+p256_sign 399
+# Decision 224 scans the eight multiples in affine coordinates, with four
+# sums where there were six, and makes each scan's mask by one vector
+# comparison. The functions the harness runs lost 9 locations, and it
+# reaches every location in them that is left: 145 of 283 under the amd64
+# cbmc of the pinned proof image and on arm64 macOS. The tree before the
+# change read 154 of 231 under both.
+p256_wide_digit 145
+p256_wide_field 303
+p256_wide_field_mul 134
+p256_wide_inverse 119
+p256_wide_inverse_range 30
+p256_wide_inverse_round 174
+# Decision 232 finds the approximations' shift as one count and shifts each
+# pair once, so shift_left_masked and its 4 locations are gone and
+# approximations has 24 where it had 23. The harness reaches every location
+# of both: 150 of 338 on arm64 macOS, where the tree before the change read
+# 153 of 329, the floor the nightly recorded.
+p256_wide_inverse_steps 150
+# Decision 243 added p256_wide_inverse_steps_sum, the step harness on the 128-bit difference. Lab
+# run 44671389024 ran the nightly's reach command for it on the nightly's runner image and pinned
+# cbmc, because the nightlies of 2026-11-19 were cancelled before their parts reported: 147 of 334
+# locations, where p256_wide_inverse_steps read 154 of 342 in the same run.
+p256_wide_inverse_steps_sum 147
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+p256_wide_mul 216
+# Decision 196 wrote the doubling with 7 additions and subtractions and one
+# halving, where it had 14: p256_wide_point reaches 405 of 415 locations
+# where it reached 408 of 418, on arm64 macOS, whose counts matched these
+# floors before the change.
+p256_wide_point 405
+p256_wide_row 51
+p256_wide_row_sum 45
+p256_wide_scalar 192
+p256_wide_sqr 39
+# p256_wide_verify fell from 77.2 to 71.3 when a86cca69 moved the
+# comparison of x with r out of p256_wide_verify.c. It reached 203 of 263
+# locations at 8598a4a5 and reaches 184 of 258 at 6f3bf952, on the runner
+# (runs 39051026225 and 39056351668). It still reaches every location that
+# the verifier runs: all 28 of p256_wide_verify_rs, the p256_scalar.c
+# functions it calls, and each stub location except three. Each of the
+# three sets the condition of a stub's assert to false, and the proof
+# shows that no path runs it.
+# The 13 locations it no longer reached were ct_memeq's 5 and
+# p256_scalar_to_bytes's 8. The verifier called both to compare the bytes
+# of x mod n with r_be. Now p256_wide_jacobian_x_is_r compares x with r in
+# the field, and the p256_wide_verify_point harness reaches all 18 of its
+# locations. The launch line still links p256_scalar.c, so
+# p256_scalar_to_bytes stays in the model, and no path calls it. The ct and
+# p256_scalar harnesses prove the two functions.
+# a86cca69 also removed double_scalar_mul, the stubs of
+# p256_wide_base_mul, p256_wide_mul, p256_wide_point_from_portable,
+# p256_wide_point_to_portable, p256_wide_point_add and
+# p256_wide_point_affine, and one helper: 42 locations, of which 41 were
+# reached. The stubs of p256_wide_jacobian_from_key,
+# p256_wide_jacobian_double_mul, p256_wide_jacobian_is_infinity and
+# p256_wide_jacobian_x_is_r and two helpers replaced them: 39 locations,
+# of which 37 are reached. p256_wide_verify_rs went from 30 locations to
+# 28.
+# On 2026-10-18 a commit removed ct.c from the launch line. ct.c holds
+# ct_memeq alone, and no function in this harness calls it. So the floor
+# went from 71.3 to 72.7, because the model no longer holds ct_memeq's 5
+# locations. The harness reaches 184 of 253 locations on the runner (run
+# 39117500983).
+p256_wide_verify 184
+# Decision 196 also moved the verifier's doubling out of
+# p256_wide_verify_point.c: it calls the key exchange's, which both harnesses
+# stub. Each harness reaches 25 locations fewer, the old body's, and holds
+# 18 fewer, since the stub adds its own: 190 of 293 became 165 of 275, and
+# 215 of 304 became 190 of 286, on arm64 macOS.
+p256_wide_verify_digits 165
+p256_wide_verify_point 190
+p256_wide_wipe 11
+p384_mul 13
+# The four p384_wide harnesses took their floors on 2026-10-05 from an
+# ubuntu 24.04 amd64 container with the pinned cbmc, before any nightly
+# printed them. Each compiles the whole of p384_wide_field.c, and the
+# three that run over contracts never call the routines a contract
+# replaces, which is most of what they leave out.
+#
+# p384_wide_digits's nightly cover runs took 1504 s to 1708 s on eight
+# nights from 2026-10-27 to 2026-11-03, under the same command. On
+# 2026-11-02 it passed 1800 s and failed the check with no number (run
+# 41432954451, https://github.com/c4milo/chapulin/issues/216). Its
+# budget is 3600 s, 2.1 times its slowest run, the margin that
+# rsa_ifma_sign_power carries.
+p384_wide_digits 160 budget=3600
+p384_wide_field 210
+p384_wide_point 228
+p384_wide_verify 163
+# pem and pem_ecdsa carry their own budget, 2700 s, where every other
+# cover run gets 1800 s (https://github.com/c4milo/chapulin/issues/163).
+# Their nightly cover runs took 1664 s and 1505 s on 2026-09-21, 1113 s
+# and 986 s on 2026-09-22, and 1667 s and 1505 s on the morning of
+# 2026-09-23, under the same command each night. The scheduled run later
+# that day passed 1800 s on both and failed the check with no number, so
+# the runner's own swing crosses the shared budget. 2700 s is the issue's
+# estimate of what pem needs on a slow runner. The proof-reach job runs
+# the roster in three parts, and .github/workflows/nightly.yml states the
+# time that each part takes and the limit that holds it.
+pem 206 budget=2700
+pem_ecdsa 206 budget=2700
+# pem_blocks fell from 197 of 266 to 152 of 219, pem_files from 396 of
+# 476 to 371 of 454, and pem_files_host from 398 to 373, on 2026-10-31,
+# measured on an ubuntu-24.04 runner. docs/decisions.md 170 removed the
+# strict text rule, pem_skip_line_breaks, the key's text cap and its
+# parameters reader, and the stubs of pem_decode_one and pem_read_block,
+# all of which the harnesses reached. pem_blocks leaves 67 locations
+# unreached where it left 69. pem_files leaves 3 more: rb_bytes and
+# rb_skip in buf.c, which only the parameters reader called.
+pem_blocks 152
+pem_files 371
+pem_files_host 373
+pem_one 191
+pem_step 151
+pem_step_ecdsa 151
+poly1305 153
+poly1305_ifma_blocks 383
+poly1305_ifma_lanes 52
+poly1305_ifma_product 210
+poly1305_ifma_sums 328
+quic_config_webpki 294
+quic_config_webpki_suite 396
+# quic_driver read 74.5% (687/922) in nightly run 39430743979 on
+# 2026-10-20, down from 75.0% (687/916). Its six new locations, all
+# unreached, were the trust check of a presented ticket in
+# hspost_present_ticket and the contract stub of that check
+# (docs/decisions.md 142). The harness presented no ticket. The cover
+# output, location by location, showed two older gaps too. ch_quic_init
+# refused every configuration, because the buffer was under
+# CH_MIN_RXBUF. ch_quic_open discarded every packet, because 12 bytes
+# hold no header protection sample. With the three fixed, it read 89.9%
+# (841/936) on 2026-10-21.
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+quic_driver 842
+# quic_initial carries a floor where five other TRANSPORT=quic-nonblocking
+# harnesses carry none: aes, aes256, gcm_refusal, gcm_safety and ghash,
+# listed below. Its cover command converges in seconds, because every
+# call it makes is a stub and the formula holds length checks alone.
+quic_initial 182
+quic_keys 59
+quic_keys_suite 149
+# quic_packet's cover command converges in 34 s and 0.75 GB against the
+# 1800 s budget, where the aes harness returned no number in 21 minutes.
+# Its proof is cheap for the same reason -- ChaCha20 and the AEAD are
+# stubs, so the formula holds framing rather than a keystream.
+quic_packet 316
+quic_packet_suite 365
+quic_retry 109
+quic_step 272
+quic_step_ca 275
+quic_token 292
+# record rose from 154 to 159 of 167 on 2026-10-31, on an ubuntu-24.04
+# runner with the pinned cbmc: the harness seals in place too, the shape
+# ch_write_parts uses (docs/decisions.md 167).
+# record rose from 159 of 167 to 163 of 171, and record_suite from 306 of
+# 318 to 311 of 323, on 2026-11-27, measured by `python3 -u
+# proof/coverage.py --reach --only record --only record_suite` in an amd64
+# Linux container with the pinned cbmc. Each harness's open runs in place
+# as pt == rec + REC_HDR too, the shape ch_read_in_place uses
+# (tcp_read.c), and record_suite's open runs in place as pt == rec as
+# well. The locations added are the new choice's, and each harness reaches
+# all of them: neither leaves more locations unreached than before.
+record 163
+record_suite 311
+record_whole_len 59
+# The three rsa_avx2_chain lines took their floors on 2026-10-17 from the
+# nightly runner, under the cover command with --object-bits 10 (run
+# 39057140598). Each took 68 s to 181 s there on MiniSat, and CaDiCaL
+# gave the same counts. Without the flag, each stopped on "too many
+# addressed objects" in 58 s to 175 s (run 39056264441). rsa_avx2_chain
+# reaches 276 of 492 locations, and rsa_avx2_chain_32, the same harness
+# at 32 words, reaches 276 of 492 too.
+rsa_avx2_chain 276 object_bits=10
+rsa_avx2_chain_49_webpki 282 object_bits=10
+rsa_avx2_chain_webpki 282 object_bits=10
+rsa_avx2_chain_32 276
+rsa_avx2_lanes 44
+rsa_avx2_number 64
+rsa_avx2_number_webpki 64
+rsa_avx2_sums_multiply_2 173
+rsa_avx2_sums_multiply_2_webpki 173
+rsa_avx2_sums_multiply_3 173
+rsa_avx2_sums_multiply_3_webpki 173
+rsa_avx2_sums_square_2 215
+rsa_avx2_sums_square_2_webpki 215
+rsa_avx2_sums_square_3 216
+rsa_avx2_sums_square_3_webpki 216
+# Floor from nightly run 49785388779 of 2026-12-16 (on 1f943ef2), which
+# read 169 of 185. d584ab4d added the harness (docs/decisions.md 334).
+rsa_host 169
+rsa_ifma_lanes 66
+rsa_ifma_product 149
+rsa_ifma_product_webpki 151
+rsa_ifma_public 202
+rsa_ifma_public_5 199
+rsa_ifma_public_webpki 204
+rsa_ifma_sign_pair 142
+rsa_ifma_sign_pair_webpki 136
+# Until 2026-12-21 the cover run of rsa_ifma_sign_power reached 261
+# locations and held 11.0 GiB resident, under a 13 GiB address-space cap.
+# Runner image 20261214.36 leaves less memory, so the cap there is 12 GiB
+# (reach_memory_cap in proof/coverage.py). Under it the run was out of
+# memory on four nightlies in a row, from 2026-12-18 to 2026-12-21: runs
+# 50266664376, 50468838093, 50606533456 and 50780408569. On CaDiCaL it
+# ran out of memory under a 12 GiB cap too, in an ubuntu 24.04 amd64
+# container.
+#
+# Two changes made the run smaller. The harness takes the form of the
+# multiply contract that assumes nothing (proof/rsa_mont64_stubs.h), and
+# its launch line passes --max-field-sensitivity-array-size 0
+# (proof/run.sh). No location is lost. The contract adds one, where it
+# returns its bound. In that container, on MiniSat under a 12 GiB cap:
+#
+#   the flag alone       no count in 20 minutes, 10.54 GiB when stopped
+#   the contract alone   262 of 514 in 349 s, 9.50 GiB
+#   both                 262 of 514 in 314 s, 7.45 GiB
+#
+# The sizes are peaks of address space, which is what the cap limits.
+# Nightly run 50932391726 of 2026-12-22, on the branch with both changes,
+# measured the run on runner image 20261214.36.1 under the 12 GiB cap: it
+# reached 262 of 514 in 217 s. The floor is that count.
+#
+# The budget is 3600 s. Before the two changes the run took 994 s to
+# 1874 s on the runner, and passed 1800 s twice (runs 39075335784 and
+# 39109704185). With a floor, a run that passes its budget fails the
+# nightly.
+rsa_ifma_sign_power 262 budget=3600
+rsa_ifma_sign_select 79
+rsa_ifma_sign_select_webpki 78
+rsa_ifma_sign_setup 125
+rsa_ifma_sign_setup_webpki 125
+# The two rsa_ifma_sign_wipe lines took their floors from nightly run
+# 39109704185 on 2026-10-18. Run 39117425286, on the same runner image,
+# gave the same counts and listed each location as reached or not.
+# Each harness calls rsa_ifma_sign_wipe_below and nothing else. Its 11
+# reached locations are all the locations of the code that it proves.
+# They are the 2 of main, the 2 of rsa_ifma_sign_wipe_below, the 2 of
+# wipe_frame and the 5 of the ct_wipe stub. The last ct_wipe location
+# follows the loop, so the loop ends inside the bound of ct_wipe.0.
+# The harness compiles all of rsa_ifma_sign.c, and no path from main
+# reaches the other 326 locations, 331 under CH_TRUST_WEBPKI. Of those, 3
+# are ct_mul128 in ct.h and ch_assert_fail in proof/harness.h. The rest
+# are the exponentiation in rsa_ifma_sign.c, rsa_ifma_product.h and the
+# lane model in test/rsa_ifma_model_lanes.h. The rsa_ifma_sign_pair,
+# rsa_ifma_sign_select, rsa_ifma_sign_setup and rsa_ifma_sign_power
+# harnesses prove them.
+# With one location fewer, the two harnesses read 3.0% and 2.9%, below
+# their floors. With the bound of ct_wipe.0 one pass short, run
+# 39118123345 read 7 of 337 and 7 of 342. The cover run did not reach
+# the 4 locations after the loop.
+rsa_ifma_sign_wipe 11
+rsa_ifma_sign_wipe_webpki 11
+rsa_ifma_sums 227
+# e0a917d5 took rsa_mont64_addcarry_sums from 148 to 144: the rows no
+# longer wipe t and u by name, and those ct_wipe calls were locations it
+# reached (nightly run 41779440395, docs/decisions.md 181).
+rsa_mont64_addcarry_sums 144
+rsa_mont64_blocks_sums 162
+rsa_mont64_mul128 4
+rsa_mont64_ops 147
+rsa_mont64_ops_webpki 147
+rsa_mont64_step 8
+rsa_mont64_step_sum 8
+# e0a917d5 took rsa_mont64_sums from 172 to 164: the multiplication and
+# the square no longer wipe t and 2a by name, and those ct_wipe calls were
+# locations it reached (nightly run 41779440395, docs/decisions.md 181).
+rsa_mont64_sums 164
+# The six rsa_mont lines took their floors on 2026-10-17 from the
+# nightly runner, under the cover command with --sat-solver cadical. Each
+# took 28 s to 118 s there, and on MiniSat each returned no number in
+# 3000 s. The webpki variants peak at 7.7 GB of the runner's 16 GB.
+rsa_mont_host 102 solver=cadical
+rsa_mont_host_webpki 102 solver=cadical
+rsa_mont_power 48 solver=cadical
+rsa_mont_power_avx2 48 solver=cadical
+rsa_mont_power_avx2_webpki 48 solver=cadical
+rsa_mont_power_webpki 48 solver=cadical
+rsa_mont_power_value 45
+rsa_mul 40
+rsa_mul_webpki 40
+rsa_pkcs1 71
+rsa_pkcs1_webpki 71
+# The PSS encoder's floors were taken on 2026-12-16 by proof/coverage.py
+# in an Ubuntu 24.04 amd64 container with the pinned cbmc: 84.0% (68/81)
+# and 91.4% (106/116). Each harness reaches every location of
+# rsa_pss_encode and mgf1 (docs/decisions.md 334).
+rsa_pss_encode 68
+rsa_pss_encode_host 106
+# d584ab4d (docs/decisions.md 334) took rsa_sign from 177 to 114: it moved
+# the PSS encoder to rsa_pss_encode.c, and its harnesses above prove it.
+# The 63 locations were emsa_pss_encode's 23, mgf1's 11, ct_memeq's 7, the
+# SHA-256 stubs' 11 and the harness's encoder piece, 11. Each other
+# function reaches what it reached before. Nightly run 49785388779 on
+# 1f943ef2 read 114, and so does the pinned cbmc in that container.
+rsa_sign 114
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+rsa_sign64_crt 243
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+rsa_sign64_crt_webpki 243
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call. 591d896d
+# (docs/decisions.md 181) took the floor from 138 to 132: the IFMA arm of
+# rsa_sign64_sp1 no longer wipes its arrays by name, so six calls of
+# ct_wipe that the harness reached are gone, and the wrapper's wipe
+# below is a contract here (nightly run 41743004759).
+rsa_sign64_ifma 132
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call. 591d896d took
+# the floor from 138 to 132, as for rsa_sign64_ifma above.
+rsa_sign64_ifma_webpki 132
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+rsa_sign64_power 93
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+rsa_sign64_power_webpki 93
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+rsa_sign64_window 51
+# Floor from GitHub run 40295070547 of 2026-10-26 (nightly on 9efba144):
+# docs/decisions.md 155 put ct_memeq_public, a static inline function, in
+# ct.h, which this harness compiles and does not call.
+rsa_sign64_window_webpki 51
+rsa_webpki 127
+# sha3_round reaches the round, the 24 of them and the reference it holds
+# them to. What it leaves out is the rest of the files it compiles: the
+# sponge of sha3.c and of proof/sha3_reference.h, which the sha3 and
+# sha3_stream harnesses and bin/sha3_equiv_test run.
+#
+# sha3_round fell from 64.1 to 62.4 when sha3.c gained locations the
+# harness does not reach. It reaches the same 221 locations as at
+# 8598a4a5, of 354 now rather than 345. All nine new locations are in
+# sha3.c. 914adee9 added absorb_whole_blocks, with 9 locations, and took 3
+# from absorb. 02bd558e replaced the loop of lane_to_bytes with eight
+# stores, which added 3. The nightly runner measured the harness at
+# 8598a4a5 and at 6f3bf952 under the cover command on 2026-10-17 (run
+# 39050336463).
+sha3_round 221
+sha512 100
+sha512_compress 67
+sha512_compress_blocks 191
+# sha512_compress_blocks_advancing took its floor on 2026-10-17 from the
+# nightly runner, on CaDiCaL in 1 s. On MiniSat its cover run returned no
+# number in 1800 s.
+sha512_compress_blocks_advancing 121 solver=cadical
+sha512_compress_blocks_steps 147
+sha512_host 146
+softmul 21
+# srv_accept read 27.6% in nightly run 39430743979 on 2026-10-20. The
+# harness put cookie_key in its scratch array, which holds zeros alone,
+# and keys_ok refuses a key of zero bytes (docs/decisions.md 139). So every
+# path ended at CH_EINVAL, and the proof passed over the refusal alone. The
+# keys now take arrays of their own, which hold zeros and one byte of any
+# value. On 2026-10-21 the harness read 95.5% (423/443), every location of
+# keys_ok among them, and lost no location it reached at 95.1% (391/411).
+srv_accept 435
+srv_auth 288
+srv_cookie 181
+# The PROFILE=cnsa2 server's six harnesses (docs/decisions.md 162) are
+# srv_cookie_cnsa2, srv_kex_cnsa2, srv_mldsa, srv_parser_ext_cnsa2,
+# srv_parser_ext_cnsa2_share and srv_ticket_cnsa2. Each floor is from
+# GitHub run 40853232504 of 2026-10-29 (nightly on 8834adf5).
+# srv_parser_ext_cnsa2_share calls the key_share reader alone, so the other
+# readers' locations stay out of its reach, and srv_parser_ext_cnsa2 covers
+# them.
+srv_cookie_cnsa2 181
+# srv_kex read 94.7% (322/340) at b8eb7bbb and 91.0% (322/354) from
+# 06f37bcc on, measured with proof/coverage.py --reach --only on the
+# nightly's runner image. Decision 162 added 14 locations that the
+# harness compiles and does not reach. It reaches the same 322.
+# srv_flight took its floor on 2026-10-30, measured by proof/coverage.py
+# in the pinned amd64 container: 96.8% (704/727). In srv_flight.c no path
+# reaches the CH_ASSERT arms or a certificate past the three-byte
+# cert_data field, which the harness's 8-byte certificates exclude. The
+# rest are stub and helper branches.
+srv_flight 704
+# srv_kex rose to 94.5% (343/363) on 2026-10-31, when its harness
+# began to call srv_kex_begin.
+srv_kex 343
+srv_kex_cnsa2 127
+srv_mldsa 193
+# srv_parser_count took its floor from nightly run 39109704185 on
+# 2026-10-18. Run 39117425286, on the same runner image, gave the same
+# count and listed each location as reached or not.
+# The harness calls srv_ext_over_max and nothing else in srv_parser.c.
+# Its 63 reached locations are all the locations of the code that it
+# runs. They are the 14 of srv_ext_over_max, the 17 of main and
+# whole_prefix, and the 32 of the seven buf.c readers that
+# srv_ext_over_max calls. The 14 include each of the three return
+# statements of srv_ext_over_max. Its return of 1 runs in the fourth
+# pass of the loop, the last pass that srv_ext_over_max.0:4 lets the
+# cover run take.
+# No path from main reaches the other 308 locations. Of those, 241 are
+# the ClientHello walk in srv_parser.c and the helpers that it calls in
+# srv_parser_ext.h and suite.h. The srv_parser_walk and srv_parser_frozen
+# harnesses prove them. 61 are rb_u24 and the wbuf writer in buf.c,
+# which the buf harness proves. The last 6 are the stubs of SHA-256 and
+# srv_read_extension in the harness, and ch_assert_fail.
+# With one location fewer, the harness reads 16.7%, below its floor.
+# With srv_ext_over_max.0:3, run 39118123345 read 62 of 367. The cover
+# run did not reach the return of 1.
+# The floor fell from 17.2 to 17.0 when frozen_update and frozen_final
+# joined srv_parser.c (docs/decisions.md 149). Their 4 locations are in
+# the walk, which no path from main reaches. Run 40158675820 read 63 of
+# 371.
+srv_parser_count 63
+srv_parser_ext 347
+srv_parser_ext_cnsa2 336
+srv_parser_ext_cnsa2_share 112
+srv_parser_frozen 183
+srv_parser_walk 342
+srv_resume 383
+srv_select_runtime 40
+srv_select_suite 56
+srv_ticket 217
+srv_ticket_cnsa2 228
+# srv_tcp_nonblocking took its floor on 2026-10-30, measured by
+# proof/coverage.py in the pinned amd64 container: 78.8% (512/650). The
+# 138 locations no path reaches are mostly the wbuf and rbuf helpers,
+# SHA-256, ct_memeq and ch_tcp_whole_len, which no stub calls and other
+# harnesses prove. The rest are single branches of the driver,
+# cfg_clock_read, the sink and ch_assert_fail. At 8 bytes of caller input it read
+# 76.0% (494/650): no record held a whole message, so drive never ran a
+# step.
+# rsa_mont64_exp and rsa_mont64_exp_schedule took their floors on
+# 2026-10-31, measured by proof/coverage.py in the pinned amd64 container:
+# 84.3% (75/89) and 85.6% (83/97). Each leaves out the other's lines in
+# the harness and the stubs' CH_ASSERT arms.
+# dnssec and rsa_pkcs1_exponent took their floors on 2026-10-31, measured
+# by proof/coverage.py in the pinned amd64 container: 63.7% (116/182) and
+# 63.2% (74/117). Most locations neither reaches are buf.c's and ct.c's
+# helpers, which no stub calls and other harnesses prove.
+dnssec 144
+# sha1 took its floor on 2026-10-31 in the pinned amd64 container: 88.6%
+# (93/105).
+sha1 93
+rsa_pkcs1_exponent 74
+rsa_mont64_exp 75
+rsa_mont64_exp_schedule 83
+srv_tcp_nonblocking 512
+# srv_quic took its floor on 2026-10-31, measured by proof/coverage.py in
+# the pinned amd64 container: 85.8% (586/683). In srv_quic.c no path
+# reaches the CH_ASSERT arm, two closing braces, or the branch CBMC adds
+# for each callback it calls through a pointer; quic_fail.c's quic_wipe
+# runs only from quic.c. The rest are stub and helper branches.
+srv_quic 586
+# tcp_nonblocking and tcp_nonblocking_in took their floors on 2026-10-31,
+# measured by proof/coverage.py in the pinned amd64 container: 57.8%
+# (395/683) and 45.4% (253/557). Each formula leaves out the calls the
+# other proves. In the driver files neither reaches the CH_ASSERT arm,
+# two loop-closing braces or ch_tcp_whole_len, which record_whole_len
+# proves. The rest are stub and helper branches, SHA-256 and the buffer
+# helpers.
+tcp_nonblocking 395
+tcp_nonblocking_in 253
+# tcp_read took its floor on 2026-11-27, measured by `python3 -u
+# proof/coverage.py --reach --only tcp_read` in an amd64 Linux container
+# with the pinned cbmc: 81.2% (406/500). In tcp_read.c it reaches every
+# location but the six CH_ASSERT arms. The other 88 are buf.c's writer
+# and rb_u24, which tcp_read.c does not call, session.c's tlsi_send_alert
+# and tlsi_fail, which it does not call, tlsi_give_back_buf's wipe, which
+# a connected session's NULL cfg.buf skips, and ch_assert_fail. It took
+# 411 (84.7%, 411/485) the same day, once tlsi_fail_into and
+# tlsi_seal_alert of session.c sealed its alert, and a tcp-nonblocking
+# build compiled tlsi_send_alert and tlsi_fail out. It took 462 (73.4%,
+# 462/629) on 2026-11-28, once the session kept a message in parts
+# (docs/decisions.md 250). The formula takes a session between messages.
+# So in tcp_read.c it leaves join_held, take_header, held_total and
+# wipe_held to tcp_read_parts, with the arm of take_handshake that calls
+# join_held, and reaches every other location but the CH_ASSERT arms.
+# tcp_read_parts, the formula of a session that holds a message, and
+# tcp_read_joined, the same formula with the checks of a joined message's
+# bytes, took their floors the same day: 79.8% (503/630) and 79.9%
+# (506/633). In tcp_read.c each leaves take_alert, and the arms of
+# take_other that a session between messages takes, to tcp_read, and
+# reaches every other location but the CH_ASSERT arms.
+tcp_read 462
+tcp_read_parts 503
+tcp_read_joined 506
+# tcp_close_in took its floor on 2026-11-28, measured by `python3 -u
+# proof/coverage.py --reach --only tcp_close_in` in an amd64 Linux
+# container with the pinned cbmc: 21.0% (144/687). It reaches every
+# location of tls_close_in but its CH_ASSERT arm. The read's functions
+# are in its goto model and off the call's path, with the stubs they
+# call.
+tcp_close_in 144
+# tcp_seal, tcp_seal_suite and tcp_seal_rest took their floors on
+# 2026-11-27, measured by `python3 -u proof/coverage.py --reach --only
+# <name>` in an amd64 Linux container with the pinned cbmc: 78.9%
+# (213/270), 80.5% (227/282) and 51.9% (148/285). The formulas split
+# tcp_seal.c between them: the two seal harnesses leave out ch_writable_len's
+# check, ch_close_out, ch_fail_out and their stubs, which tcp_seal_rest
+# reaches, and tcp_seal_rest leaves out the seal. Neither reaches the
+# CH_ASSERT arms or ch_assert_fail. tcp_seal_suite reaches the AES-GCM arm
+# of records_per_key that the default build compiles out. tcp_seal_rest
+# took 155 (53.1%, 155/292) the same day, once the tlsi_seal_alert stub
+# answered CH_ECAP too. It took 208 (62.1%, 208/335) on 2026-11-28, once it
+# proved the seal's refusal of a session at another address
+# (docs/decisions.md 251), which reaches the seal's entry.
+tcp_seal 213
+tcp_seal_suite 227
+tcp_seal_rest 208
+# tcp_seal_room and tcp_seal_room_suite took their floors on 2026-12-02,
+# measured by `python3 -u proof/coverage.py --reach --only <name>` in an
+# amd64 Linux container with the pinned cbmc: 26.0% (71/273) and 31.0%
+# (90/290). Each reaches tls_seal_room and the rules of tls_write_rules.h
+# it reads, and the harness's own check. The seal, the close and the
+# failure are in the goto model and off the call's path, with their stubs.
+# tcp_seal_room_suite reaches the AES-GCM arm of records_per_key too.
+tcp_seal_room 71
+tcp_seal_room_suite 90
+# key_update_seal took its floor on 2026-11-27, measured by `python3 -u
+# proof/coverage.py --reach --only key_update_seal` in an amd64 Linux
+# container with the pinned cbmc: 32.0% (57/178). It reaches every
+# location of hspost_seal_key_update and key_update_sealed but the
+# CH_ASSERT arms. The rest of handshake_post.c is in its goto model and
+# off the call's path. That count was wrong. Nightly run 46051741807 on
+# a90651a read 31.2% (55/176) and failed the floor, and the pinned cbmc
+# on amd64 Linux reads 55 of 176 at 350c690, the commit that added the
+# harness, and at a90651a. The 20 locations of the two functions are
+# reached but their two CH_ASSERT arms, as the first note says.
+key_update_seal 55
+# hspost_part and hspost_part_both took their floors on 2026-11-28,
+# measured the same way: 20.9% (37/177) and 20.9% (38/182). Each reaches
+# every location of hspost_part. The rest of handshake_post.c is in its
+# goto model and off the call's path, as for key_update_seal.
+hspost_part 37
+hspost_part_both 38
+# The three srv_out floors were taken on 2026-10-31, measured by
+# proof/coverage.py in the pinned amd64 container: srv_out 90.7%
+# (165/182), srv_out_nonblocking 90.2% (174/193) and srv_out_quic 85.5%
+# (118/138). In srv_out.c no path reaches the clamp to SRV_FRAG_MAX,
+# which runs only above the default CH_TX_PT, or the branch CBMC adds when
+# it removes the transport's function pointer. The rest are stub and
+# helper branches.
+srv_out 165
+srv_out_nonblocking 174
+srv_out_quic 118
+transcript384 84
+# webpki_cert fell from 56.7 to 56.1 and webpki_pin from 56.5 to 54.1
+# when a configuration of SPKI pins alone started to accept a chain whose
+# leaf key a pin names (docs/decisions.md 65). webpki_cert.c gained
+# webpki_read_certificate_key and webpki_pin.c gained
+# webpki_verify_leaf_pin, which webpki_cert_key and webpki_leaf_pin
+# prove and these two harnesses leave unreached. Each reaches more
+# locations than before, of a larger model: webpki_cert 388 of 692
+# against 379 of 656 the commit before, webpki_pin 262 of 484 against
+# 259 of 463, each from its launch line's own --cover location command on
+# arm64 macOS with cbmc 6.11.0. webpki_pin read 55.9% there at the commit
+# before, already under the 56.5 recorded here.
+webpki_cert 388
+webpki_cert_key 322
+webpki_chain 301
+webpki_ext 281
+webpki_ext_one 353
+# webpki_ext_walk's cover run took 2640 s and held 4.6 GB at its peak on
+# 2026-12-03, on an x86-64 Linux machine of 4 cores, with the pinned cbmc
+# and its default solver. It reached 495 of 722 locations. The walk now
+# compares each extnID with the ones before it (docs/decisions.md 263),
+# and that loop took the run past the 1800 s of the other cover runs. Its
+# budget is 5400 s, 2.05 times that run, about the margin that
+# p384_wide_digits carries. No nightly measured the walk since, so the
+# floor stays at the last nightly's count.
+webpki_ext_walk 377 budget=5400
+webpki_leaf_pin 172
+webpki_name 133
+webpki_pin 274
+webpki_san 163
+webpki_sigalg 261
+webpki_spki 212
+webpki_ticket 189
+webpki_ticket_host 226
+webpki_time 166
+# The three writable_len harnesses fell in GitHub run 40853232504 of
+# 2026-10-29: writable_len from 83.0 (83/100) to 68.6 (83/121),
+# writable_len_suite from 87.4 (111/127) to 75.0 (111/148), and
+# writable_len_suite_any from 47.7 (42/88) to 38.5 (42/109).
+# docs/decisions.md 164 put ch_fail and is_error_alert into tls_write.c.
+# Each harness compiles that file and calls ch_writable_len alone, so their
+# 21 locations stay out of its reach. Each reaches the same count it did
+# before. The ch_fail harness reaches them.
+# writable_len rose to 119 of 160 and writable_len_suite to 147 of 187 on
+# 2026-10-31, on an ubuntu-24.04 runner with the pinned cbmc: ch_write is
+# ch_write_parts over one part (docs/decisions.md 167), and both harnesses
+# now run its cursor and the length stub of wb_bytes. write_parts took its
+# first floor the same day, 122 of 186; it calls ch_write_parts alone, so
+# ch_writable_len and ch_fail stay out of its reach.
+writable_len 119
+writable_len_suite 147
+writable_len_suite_any 42
+write_parts 122
+x25519 50
+# The four x25519_adx harnesses took their first floors from GitHub run
+# 40853232504 of 2026-10-29 (nightly on 8834adf5): x25519_adx_ladder 175
+# of 177, x25519_adx_mul 57 of 250, x25519_adx_ops 153 of 290 and
+# x25519_adx_sqr 55 of 248. The product and the square compile the whole
+# of x25519_adx.c and call one operation each.
+x25519_adx_ladder 175
+x25519_adx_mul 57
+x25519_adx_ops 153
+x25519_adx_sqr 55
+x25519_mul_alias_a 50
+x25519_mul_alias_b 50
+x25519_mul_inputs_alias 49
+x25519_ops 109
+x25519_sqr 49
+x25519_tail 108
+# x25519_wide_edwards and x25519_wide_select took their first floors from
+# GitHub run 40142481095 of 2026-10-24, measured with proof/coverage.py
+# --reach --only on the nightly's runner image. x25519_wide_select compiles
+# the whole of x25519_wide.c and calls recode() and select_entry() alone.
+# Every x25519_wide floor below is from GitHub run 40209301011 of
+# 2026-10-25, at docs/decisions.md 152 (f96c5192), measured the same way.
+# Decision 148 put the key generation into x25519_wide.c, 124 locations
+# that six of these harnesses compile and do not call, and their shares
+# fell under the floors of 2026-10-18 with no location less reached. Run
+# 40213592767 counted each before and after decision 152, which reaches
+# more: x25519_wide_step 183 of 438 then 210 of 467, x25519_wide_tail 187
+# of 449 then 196 of 478, x25519_wide_invert 154 of 417 then 163 of 446,
+# x25519_wide_ops 171 of 490 then 196 of 515, x25519_wide_mul 72 of 412
+# then 77 of 437, and x25519_wide_sqr 48 of 411 then 53 of 436.
+# Decision 163 (49f3ed2d) carries each column of mul and sqr before the
+# next one's products, and adds carry_top. Each harness that compiles the
+# file counts 13 more locations, and none reaches fewer. Measured the same
+# way before and after it: x25519_wide_edwards 291 of 505 then 294 of 518,
+# x25519_wide_invert 163 of 446 then 166 of 459, x25519_wide_mul 77 of 437
+# then 77 of 450, x25519_wide_ops 196 of 515 then 196 of 528,
+# x25519_wide_select 113 of 483 then 113 of 496, x25519_wide_sqr 53 of 436
+# then 53 of 449, x25519_wide_step 210 of 467 then 223 of 480, and
+# x25519_wide_tail 196 of 478 then 209 of 491. GitHub run 40853232504 of
+# 2026-10-29 read the same shares.
+x25519_wide_edwards 294
+# x25519_wide_ed25519 and x25519_wide_ed25519_mod_l took their floors on
+# 2026-10-31 in the pinned amd64 container: 25.8% (169/654) and 4.9%
+# (32/651). Each compiles all of x25519_wide.c and runs one step of the
+# Ed25519 verifier, so the ladder and the key generation, which other
+# harnesses prove, are most of what neither reaches.
+x25519_wide_ed25519 169
+x25519_wide_ed25519_mod_l 32
+x25519_wide_invert 166
+x25519_wide_mul 77
+x25519_wide_mul128 8
+x25519_wide_ops 196
+x25519_wide_select 113
+x25519_wide_sqr 53
+x25519_wide_step 223
+x25519_wide_tail 209
+x509_pem 226
+x509_pem_key 228
+x509ca 274
+x509ca_ecdsa 274
+x509der 407
+x509der_ecdsa 383
+x509parse 419
+x509parse_ecdsa 415
+
+# No floor, because `cbmc --cover location` does not converge on them.
+# This is a limit of the measurement, not a gap someone forgot: the
+# same solver cost that makes the proof slow makes counting its
+# reachable locations slow. proof/coverage.py reads this block and
+# skips them: running them anyway cost the nightly its runner (a cover
+# formula grew past the VM's memory on 2026-09-02 and the job died
+# without a log). Re-measure one by hand: `--only NAME` runs a harness
+# named here under the cover command and REACH_BUDGET_S, and the command
+# it prints runs under any budget. Move it to the roster above when it
+# converges. Each got five minutes a harness, except handshake_pin and
+# handshake_psk, which got ninety minutes each, under the command
+# proof/coverage.py passed before
+# https://github.com/c4milo/chapulin/issues/113 (cbmc 6.11.0, built-in
+# solver, no -DCH_NATIVE_WIDEMUL). Of this block only mlkem_poly compiles
+# a ct_widemul-family function, so that define changes its formula
+# alone. Every measurement in this block was taken without
+# --slice-formula, which the cover command has passed since 2026-10-01.
+# Slicing changes no count, and it took hello_build_suite's cover run
+# from more than 13 GB to 0.13 GB, so a harness here may converge now:
+# measure it before you move it, and record what the nightly prints.
+# handshake_pin and handshake_psk were still in propositional reduction
+# when the budget killed them, at 8.3 GB and 7.4 GB peak RSS.
+# proof/coverage.py stops a harness at REACH_BUDGET_S, so the nightly
+# reports both as timed out. hkdf_expand and hkdf_expand_label converge (60.0%
+# and 81.2% on 2026-09-02, about 520 s each) but at 16 GB of memory,
+# the whole of the nightly runner, which is the profile that killed the
+# job; they carry no floor, so they are listed here rather than run.
+# x25519_step was still in propositional reduction at 4.4 GB when the
+# 900 s cap stopped it; x25519_tail, the same stub over four mul
+# instances instead of ten, finishes in 436 s and carries a floor above.
+# x25519_mul_ct is x25519_mul's lemma over the 16x16 decomposition; it
+# carries the same 32 int64 products and timed out the same way under
+# the cover command on 2026-09-03 (cbmc 6.11.0, 1.4 GB at the cap).
+#
+# The four TRANSPORT=quic-nonblocking harnesses are listed from one measurement and
+# one inference, and the inference is why they are here rather than in
+# the roster. The aes harness returned no usable number under the cover
+# command on a development machine on 2026-09-18 (arm64 macOS, the pinned
+# cbmc, about 21 minutes, 0.6 GB peak) -- and its proof takes 23 s, so
+# cover costs it more than fifty times what proving it costs. gcm_refusal
+# was still running when the 1500 s cap on that whole session stopped it;
+# gcm_safety and ghash were not reached. Their proofs take 282 s,
+# 52 s and 274 s, all above the aes harness's 23 s, so nothing suggests
+# their cover formulas do better than the one that already failed. Listing all
+# four keeps the nightly from spending up to 1800 s each finding that out.
+# Measure one by hand with `--only NAME` and move it to the roster above
+# when it converges.
+#
+# mlkem_ntt, mlkem_invntt_low and mlkem_invntt_high timed out in all five
+# nightly runs whose logs remain (33686419744, 33691163738, 33715874614,
+# 33717153636, 33731054741), and the three of them took 45 minutes of
+# every one of those runs. They carry no floor, so each timeout failed
+# nothing. mlkem_ntt returned no verdict in 1800 s either, under the
+# cover command on a development machine on 2026-09-03 (cbmc 6.11.0,
+# 6.3 GB at the cap). That machine runs hello_build's cover in 190 s
+# against the runner's 280, so 1800 s there buys more solver time than
+# 1800 s on the runner would. The other two are the same butterfly over
+# the other half of the transform. Their proofs are unaffected: run.sh
+# proves all three, and prove-slow reports the three of them green.
+#
+# pem and pem_ecdsa timed out in those same five runs, at a budget below
+# what they need rather than because they do not converge. Under
+# REACH_BUDGET_S they do: run 33888303774 measured pem at 74.6% in 1665 s
+# and pem_ecdsa at 74.6% in 1503 s, and both carry floors above.
+#
+# Their runner times also correct a wrong inference. pem takes 1654 s on a
+# development machine and 1665 s on the runner, a ratio of 1.01, while
+# hello_build takes 186 s there and 310 s here, a ratio of 1.67. The two
+# machines do not differ by one factor. hello_build peaks at 12.2 GB
+# against the runner's 16 GB and pays for it; pem peaks at 8.1 GB and does
+# not. Scale one harness's time by another harness's ratio and the answer
+# is wrong by 800 s, which is how a prediction that pem would still time
+# out survived until this run measured it.
+#
+# p384 is p256's harness at twelve words and times out the same way:
+# under the cover command on a development machine on 2026-09-15
+# (cbmc 6.11.0, -DCH_NATIVE_WIDEMUL) it was still in propositional
+# reduction at 4.6 GB when the 1800 s cap stopped it. p384_mul, the
+# same stub over the field multiply alone, converges in seconds and
+# carries a floor above.
+#
+# handshake_parser_suite converges, and it is listed here for the reason
+# hkdf_expand is: its memory. The nightly's runner died on its cover run
+# on 2026-09-25 (run 36114766703), 18 minutes into the job, in the first
+# nightly after b32ad68 added the secp256r1 share parser to
+# handshake_parser.c. Under the cover command on a development machine
+# that day (arm64 macOS, cbmc 6.11.0) it reached 62.5% in 1217 s at
+# 11.9 GB resident, three quarters of the runner's 16 GB. It carries no
+# floor, so it is skipped rather than run.
+#
+# hkdf384_expand and hkdf384_expand_label are hkdf_expand and
+# hkdf_expand_label at SHA-384, whose compression function carries more
+# state than SHA-256's, so they are listed for their twins' reason, the
+# 16 GB their twins' cover runs need. The runner died on hkdf384_expand's
+# cover run on 2026-09-25 (run 36131661457), 22 minutes into proof-reach,
+# the first run that skipped handshake_parser_suite. Neither has been
+# measured by hand.
+#
+# srv_message measured 87.7% in 192 s on the runner on 2026-09-24 (run
+# 35975083480). Since then 2262eee has added the pre_shared_key extension
+# to the ServerHello it builds, and 4d897ed has changed the harness for
+# the hybrid's ServerHello share. On 2026-09-25 the runner died two minutes
+# into its cover run (run 36139181178), and on a development machine that
+# day (arm64 macOS, cbmc 6.11.0) it held 7.9 GB when the 1800 s budget
+# stopped it without a number. It carries no floor.
+#
+# aes256 stops in 20 s under the cover command on a development
+# machine on 2026-09-25 (arm64 macOS, cbmc 6.11.0), with cbmc's "too many
+# addressed objects", so it reports no number. Its launch line carries no
+# --object-bits. Raising it would put the harness where the aes harness
+# is, a cover run that returned no usable number in 21 minutes, so it is
+# listed beside that one rather than given more room.
+#
+# Eleven RSA harnesses give no number under the cover command, on
+# MiniSat or on CaDiCaL. The nightly runner measured each one on both
+# solvers on 2026-10-17, under the 13 GiB address-space cap: MiniSat in
+# nightly run 39014749963, CaDiCaL in run 39047611350, and both in run
+# 39056264441, which also kept cbmc's messages. The times and sizes below
+# are from run 39056264441. Their proofs pass. In nightly run
+# 39014749963, the cover runs of these eleven and of the three
+# rsa_avx2_chain harnesses, which now carry floors, took 23 minutes.
+#
+# Two stop on cbmc's "too many addressed objects". rsa_mont64_blocks
+# stops that way on both solvers, in 178 s and 181 s.
+# rsa_mont64_blocks_webpki stops that way on MiniSat in 335 s, and runs
+# out of memory on CaDiCaL in 327 s. Their launch lines carry no
+# --object-bits, and their proofs need none. With --object-bits 10, both
+# run out of memory on both solvers (run 39057140598), so an object_bits
+# field gives them no number.
+#
+# The other nine run out of memory during propositional reduction on
+# both solvers. They are rsa_mont64_addcarry, rsa_mont64_addcarry_webpki,
+# rsa_mont64_init, rsa_mont64_init_webpki, rsa_mont64_mul,
+# rsa_mont64_mul_webpki, rsa_mont64_public, rsa_mont64_public_webpki and
+# rsa_ifma_sign_power_webpki. Each held 10.3 GiB to 12.7 GiB resident
+# when it stopped, after 59 s to 483 s. On MiniSat, cbmc cut its message
+# short for rsa_mont64_mul_webpki and rsa_mont64_public_webpki, and then
+# wrote "Out of memory" whole.
+#
+# Each of the eleven ran at its launch line's bound alone, and no smaller
+# word count was tried. A floor holds the reach of the bound that a
+# launch line proves. So a smaller word count needs a variant harness
+# with a launch line and a proof of its own, as rsa_avx2_chain_32 is for
+# rsa_avx2_chain, and none of the eleven has one.
+#
+# mldsa_sign_round, mldsa_sign_commit and mlkem_1024 timed out at 1800 s
+# on each of eight nights from 2026-10-27 to 2026-11-03, nightly runs
+# 40557039359 to 41622233823. They carry no floor, so each timeout
+# failed nothing, and the three took 90 minutes of each night. Their
+# proofs pass. Part 1 held two of them and took up to 274 of its 330
+# minutes.
+#
+#   eeparse
+#   handshake_parser
+#   handshake_parser_suite
+#   handshake_pin
+#   handshake_psk
+#   hkdf384_expand
+#   hkdf384_expand_label
+#   hkdf_expand
+#   hkdf_expand_label
+#   io
+#   mldsa_sign_commit
+#   mldsa_sign_round
+#   mlkem
+#   mlkem_1024
+#   mlkem_invntt_high
+#   mlkem_invntt_low
+#   mlkem_ntt
+#   mlkem_poly
+#   p256
+#   p384
+#   aes
+#   aes256
+#   gcm_refusal
+#   gcm_safety
+#   ghash
+#   rsa
+#   rsa_ifma_sign_power_webpki
+#   rsa_mont64_addcarry
+#   rsa_mont64_addcarry_webpki
+#   rsa_mont64_blocks
+#   rsa_mont64_blocks_webpki
+#   rsa_mont64_init
+#   rsa_mont64_init_webpki
+#   rsa_mont64_mul
+#   rsa_mont64_mul_webpki
+#   rsa_mont64_public
+#   rsa_mont64_public_webpki
+#   sha256
+#   sha3
+#   sha3_stream
+#   srv_message
+#   x25519_mul
+#   x25519_mul_ct
+#   x25519_step

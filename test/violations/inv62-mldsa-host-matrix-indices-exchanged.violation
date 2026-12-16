@@ -1,0 +1,12 @@
+invariant: INV-62
+file: src/mldsa_sign_steps.c
+catches: mldsa_signer_test_host
+reason: a host object's mlds_expand samples entry A[i][j] from rho || i
+  || j, where FIPS 204 Algorithm 32 takes rho || j || i. The commitment
+  is then another matrix's, and bin/mldsa_signer_test_host compares each
+  signature with the device frame's and with the test signer's.
+
+--- old
+        if (!mld_sample_ntt_cpu(cpu, &a_hat[at], rho, (uint8_t)j, (uint8_t)i)) {
+--- new
+        if (!mld_sample_ntt_cpu(cpu, &a_hat[at], rho, (uint8_t)i, (uint8_t)j)) {

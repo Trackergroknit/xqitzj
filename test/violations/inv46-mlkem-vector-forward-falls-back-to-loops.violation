@@ -1,0 +1,13 @@
+invariant: INV-46
+file: src/mlkem.c
+catches: test/mlkem-builds.sh
+reason: mlkem.c names mlk_poly_ntt for mlk_ntt under CH_CPU_RUNTIME, so a
+  host object's sessions run mlkem_poly.c's forward loops in place of the
+  vector NTT. Every vector passes, because the forward loops compute the
+  same coefficients, so the script compiles mlkem.c as a host object does
+  and requires it to call mlk_vector_ntt and not mlk_poly_ntt.
+
+--- old
+#define mlk_ntt mlk_vector_ntt
+--- new
+#define mlk_ntt mlk_poly_ntt

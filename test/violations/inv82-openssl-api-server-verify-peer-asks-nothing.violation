@@ -1,0 +1,16 @@
+invariant: INV-82
+file: openssl/ssl_config.c
+catches: test/openssl-api-check.sh
+reason: A server with SSL_VERIFY_PEER asks its client for a certificate only
+  while its context holds a list of CA names. A new context holds a list
+  of no name, so the fault shows after SSL_CTX_set_client_CA_list took
+  NULL: that server verifies no client.
+
+--- old
+    if (server_asks(s)) {
+        fill_client_auth(s, cfg);
+    }
+--- new
+    if (server_asks(s) && s->ctx->client_ca_names != NULL) {
+        fill_client_auth(s, cfg);
+    }

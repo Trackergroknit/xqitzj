@@ -1,0 +1,16 @@
+invariant: INV-14
+file: src/webpki.c
+catches: webpki_resume_test
+reason: the walk reads the leaf under the arm that matches no hostname
+  when the hello offered a ticket, so a server that declines a ticket
+  may present a chain for any name. A declined ticket must get every
+  check a handshake with no ticket gets (docs/decisions.md 55); the row
+  that declines under other.example.test expects bad_certificate and
+  objects.
+
+--- old
+                              rfc5280 ? WEBPKI_ARM_SERVER_LEAF_RFC5280 : WEBPKI_ARM_SERVER_LEAF,
+--- new
+                              cfg->psk != NULL ? WEBPKI_ARM_CLIENT_LEAF
+                              : rfc5280        ? WEBPKI_ARM_SERVER_LEAF_RFC5280
+                                               : WEBPKI_ARM_SERVER_LEAF,

@@ -1,0 +1,19 @@
+invariant: INV-16
+file: src/mldsa_neon.c
+catches: test/docker-aes-runtime-qemu.sh keccak
+reason: an arm64 host object samples the entries of A that run one at a
+  time, the last two of A in row order (docs/decisions.md 354), through
+  the call that takes no value. So key generation, a signature and a
+  verification under CH_CPU_CONSTANT_TIME_SHA3 run two SHAKE128 streams of
+  ExpandA on sha3.c. Every key, signature and verdict stays right, so no
+  vector notices. bin/mldsa_runtime_test counts each SHAKE call on each
+  path under every ch_cfg.cpu value. The other 54 entries run on the three
+  Keccak states, and INV-69's violations hold them. Only an arm64 object
+  that clang compiled has the instructions' path, so the script builds the
+  binary with clang for arm64 and runs it under qemu-aarch64.
+
+--- old
+            if (!mld_sample_ntt_cpu(cpu, &e[k], rho, x0[k], x1[k])) {
+--- new
+            (void)cpu;
+            if (!mld_sample_ntt(&e[k], rho, x0[k], x1[k])) {

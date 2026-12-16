@@ -1,0 +1,18 @@
+invariant: INV-26
+file: src/quic_packet.c
+catches: test/lint-invariants.sh
+reason: quic_hp_mask writes the header protection mask with the AES
+  form of RFC 9001 §5.4.3 instead of the ChaCha20 form of §5.4.4, so
+  aes_encrypt_block reads a header protection key quic_hp_key_init
+  derived from a TLS traffic secret. That is the one thing INV-26
+  forbids: a secret key reaching a table-driven cipher.
+  inv-26-aes-public-keys-only matches the call, because quic_packet.c
+  is not one of the two files the rule excludes.
+
+--- old
+void quic_hp_mask(const quic_hp_key *h, const uint8_t sample[QUIC_HP_SAMPLE_LEN],
+                  uint8_t mask[QUIC_HP_MASK_LEN]) {
+--- new
+void quic_hp_mask(const quic_hp_key *h, const uint8_t sample[QUIC_HP_SAMPLE_LEN],
+                  uint8_t mask[QUIC_HP_MASK_LEN]) {
+    aes_encrypt_block((const aes_public_key *)h, sample, mask);

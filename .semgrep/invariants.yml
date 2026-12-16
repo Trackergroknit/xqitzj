@@ -1,0 +1,1049 @@
+# Machine-checkable security invariants. Each rule cites its entry in
+# docs/invariants.md; a rule with no entry, or an entry that claims a
+# rule that does not exist, fails the docs lint.
+#
+# Run only through `make lint-invariants`: local rules only and
+# --metrics=off, never --config auto or any registry config — those
+# fetch rules from and upload context to semgrep.dev.
+#
+# Library sources are the root *.c/*.h. Everything else is excluded
+# once, here, so each rule states only its own extra exclusions.
+# openssl/ is one of the excluded directories: the OpenSSL API is a layer
+# on the library's public calls and no part of the library. It
+# allocates, opens files and sockets, reads a clock and keeps an error
+# queue for each thread, by docs/decisions.md 256.
+rules:
+  - id: inv-2-no-allocator
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-2: the library never allocates. All state lives in the
+      caller's ch_tls and record buffer.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl]
+    pattern-either:
+      - pattern: malloc(...)
+      - pattern: calloc(...)
+      - pattern: realloc(...)
+      - pattern: free(...)
+      - pattern: alloca(...)
+
+  - id: inv-2-freestanding
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-2: no OS assumptions in library sources — stdio.h, stdlib.h,
+      and time.h stay out. Hosted facilities live in test/ and demo
+      code only.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl]
+    pattern-either:
+      - pattern: '#include <stdio.h>'
+      - pattern: '#include <stdlib.h>'
+      - pattern: '#include <time.h>'
+
+  - id: inv-16-no-variable-time-compare
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-16: comparisons in library sources go through ct_memeq.
+      handshake_parser.c and handshake_parser_ee.c are the allowed
+      exceptions: the HRR-magic compare in the first and the ALPN name
+      compare in the second read only public bytes, stated at each
+      site. If your data is public too, state it and extend the
+      allowlist in the same PR; semgrep cannot know a buffer is secret,
+      so the burden of proof is on the exception.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, handshake_parser.c,
+                handshake_parser_ee.c]
+    pattern-either:
+      - pattern: memcmp(...)
+      - pattern: strcmp(...)
+
+  - id: inv-16-p256-wide-no-subscript-by-digit
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-16: p256_wide_mul.c reads a row of the table of multiples of
+      G, and the eight multiples of a point, whole: every entry in
+      order, with one kept by mask. A digit's index is bits of a nonce
+      or of a private scalar, so a subscript by it is a load whose
+      address names them, which the cache keeps (docs/decisions.md 94).
+      Scan the row as table_select does.
+    paths:
+      include: ['p256_wide_mul.c']
+    pattern-either:
+      - pattern: $ROW[index]
+      - pattern: $ROW[$DIGIT.index]
+
+  - id: inv-16-x25519-wide-no-subscript-by-digit
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-16: x25519_wide_edwards.h reads a row of the table of
+      multiples of the base point whole: every entry in order, with one
+      kept by mask. A digit, its size and its sign are bits of a private
+      key, so a subscript by one of them is a load whose address names
+      them, which the cache keeps (docs/decisions.md 148). Scan the row
+      as select_entry does: add_digit subscripts the table by the row, a
+      loop counter, and select_entry subscripts the row by the loop's
+      entry j alone.
+    paths:
+      include: ['x25519_wide_edwards.h']
+    pattern-either:
+      - pattern: $ARRAY[<... digit ...>]
+      - pattern: $ARRAY[<... size ...>]
+      - pattern: $ARRAY[<... negative ...>]
+      - patterns:
+          - pattern: row[$ENTRY]
+          - metavariable-regex:
+              metavariable: $ENTRY
+              regex: ^(?!j$)
+
+  - id: inv-16-p256-wide-no-borrow-from-zero
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-16: the wide P-256 files take no borrow of a subtraction from
+      a constant zero. On the overflow builtins gcc compiles that borrow
+      to a jump on the value subtracted, which is a word of a
+      coordinate: gcc 13.3 and 15.2 for x86-64 did at -O2
+      (docs/decisions.md 94). gcc reads another form of the step by
+      default, and a build that names the builtins reads this one. Take
+      a mask from a 128-bit sum, as zero_mask_word does, and a negative
+      as p256_wide_fe_neg does.
+    paths:
+      include: ['p256_wide_*.c', 'p256_wide_word.h', 'p256_wide_field.h']
+    pattern: p256_wide_sub_borrow($BORROW, 0, $VALUE)
+  - id: inv-16-rsa-table-read
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-16: rsa_sign64.c reads its table of powers whole. table_select
+      visits all sixteen entries and keeps one by a mask, so neither an
+      address nor the number of entries read depends on a digit of the
+      private exponent. That makes two rules. The file subscripts the
+      table by a constant or a loop counter and by nothing else: semgrep
+      cannot know a value is public, so a new subscript is argued here.
+      And table_select holds no if, no conditional expression and no
+      statement that leaves a loop early, and it reads each mask back
+      through its volatile pointer before it uses it: a compiler that
+      knows how a mask was computed may branch on what it was computed
+      from, and clang for x86-64 did. It ends by writing zero through
+      that pointer, so the word the masks went through does not end on
+      the last one: no test can look for a word of all ones or of zeros,
+      so this rule holds that write. And table_select writes its output
+      in one statement, the select of an entry under its mask, and calls
+      nothing but mask_of_bit: a loop that fills the output with zeros
+      first is one a compiler makes a call, and clang for arm64 kept the
+      digit across that call in a register the next multiplication saved
+      in its frame.
+    paths:
+      include: [rsa_sign64.c]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $TABLE.powers[$INDEX]
+              - pattern: $TABLE->powers[$INDEX]
+          - metavariable-regex:
+              metavariable: $INDEX
+              regex: ^(?!(0|1|i|i - 1|entry)$)
+      - patterns:
+          - pattern-inside: |
+              static void table_select(...) {
+                ...
+              }
+          - pattern-either:
+              - pattern: |
+                  if ($COND) {
+                    ...
+                  }
+              - pattern: '$COND ? $A : $B'
+              - pattern: break;
+              - pattern: continue;
+              - pattern: return;
+              - pattern: goto $LABEL;
+              - pattern: $TYPE $MASK = mask_of_bit(...);
+      - patterns:
+          - pattern: |
+              static void table_select(...) {
+                ...
+              }
+          - pattern-not: |
+              static void table_select(...) {
+                ...
+                *hidden = 0;
+              }
+      - patterns:
+          - pattern-inside: |
+              static void table_select(...) {
+                ...
+              }
+          - pattern-either:
+              - pattern: o[$I] = $VALUE;
+              - pattern: o[$I] |= $VALUE;
+              - pattern: o[$I] ^= $VALUE;
+              - pattern: o[$I] &= $VALUE;
+              - patterns:
+                  - pattern: $CALLEE(...)
+                  - metavariable-regex:
+                      metavariable: $CALLEE
+                      regex: ^(?!mask_of_bit$)
+          - pattern-not: o[$I] = (o[$I] & ~mask) | (table->powers[entry][$I] & mask);
+  - id: inv-16-rsa-blocks-last-subtraction
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-16: rsa_mont64_blocks_reduce keeps a - m or a under one mask,
+      and RSA signing runs it on values the private key decides. It
+      holds no if, no conditional expression and no statement that
+      leaves a loop early. It reads the mask back through its volatile
+      pointer before it uses it: a compiler that knows how a mask was
+      computed may test what it was computed from. With no read-back the
+      pinned clang and Apple clang for arm64 compared the mask with zero,
+      picked the address of o or of a with a csel and loaded each word
+      from it, an address the borrow decides, and another compiler is
+      free to write a branch (docs/decisions.md 209). It ends by writing
+      zero through that pointer, so the word the mask went through does
+      not end on it.
+    paths:
+      include: [rsa_mont64_blocks.c]
+    pattern-either:
+      - patterns:
+          - pattern-inside: |
+              void rsa_mont64_blocks_reduce(...) {
+                ...
+              }
+          - pattern-either:
+              - pattern: |
+                  if ($COND) {
+                    ...
+                  }
+              - pattern: '$COND ? $A : $B'
+              - pattern: break;
+              - pattern: continue;
+              - pattern: return;
+              - pattern: goto $LABEL;
+              - pattern: $TYPE $MASK = blocks_mask_of_bit(...);
+      - patterns:
+          - pattern: |
+              void rsa_mont64_blocks_reduce(...) {
+                ...
+              }
+          - pattern-not: |
+              void rsa_mont64_blocks_reduce(...) {
+                ...
+                *hidden = 0;
+              }
+  - id: inv-16-rsa-ifma-table-read
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-16: rsa_ifma_sign.c reads each prime's table of powers whole, as
+      rsa_sign64.c reads its own (inv-16-rsa-table-read), so neither an
+      address nor the number of entries read depends on a digit of dp or
+      dq. The file subscripts a table by a constant or a loop counter and
+      by nothing else. table_select holds no if, no conditional expression
+      and no statement that leaves a loop early. It writes each mask
+      through its volatile pointer and broadcasts the value it reads back
+      from that pointer and no other, so a compiler cannot see which entry
+      the mask keeps. It ends by writing zero through the pointer, so the
+      word does not end on the last entry's mask. And it calls mask_of_bit
+      and the lane operations it reads, ands, adds and stores with, and
+      nothing else.
+    paths:
+      include: [rsa_ifma_sign.c]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $TABLE.powers[$INDEX]
+              - pattern: $TABLE->powers[$INDEX]
+          - metavariable-regex:
+              metavariable: $INDEX
+              regex: ^(?!(0|1|i|i - 1|entry)$)
+      - patterns:
+          - pattern-inside: |
+              static void table_select(...) {
+                ...
+              }
+          - pattern-either:
+              - pattern: |
+                  if ($COND) {
+                    ...
+                  }
+              - pattern: '$COND ? $A : $B'
+              - pattern: break;
+              - pattern: continue;
+              - pattern: return;
+              - pattern: goto $LABEL;
+              - pattern: $TYPE $MASK = mask_of_bit(...);
+      - patterns:
+          - pattern-inside: |
+              static void table_select(...) {
+                ...
+              }
+          - pattern: lanes_broadcast($VALUE)
+          - pattern-not: lanes_broadcast(*hidden)
+      - patterns:
+          - pattern: |
+              static void table_select(...) {
+                ...
+              }
+          - pattern-not: |
+              static void table_select(...) {
+                ...
+                *hidden = 0;
+              }
+      - patterns:
+          - pattern-inside: |
+              static void table_select(...) {
+                ...
+              }
+          - pattern: $CALLEE(...)
+          - metavariable-regex:
+              metavariable: $CALLEE
+              regex: ^(?!(mask_of_bit|lanes_zero|lanes_broadcast|lanes_load|lanes_and|lanes_add|lanes_store)$)
+
+  - id: inv-16-pem-body-class
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-16: pem.c reads each byte of a base64 body through base64_class
+      and branches on the class alone. The body of a key file spells its
+      scalar in base64. A compiler may write a compare against the byte
+      itself as one test that splits the alphabet in two. clang wrote the
+      tests for '-', CR, LF and '=' as one compare at 44. That compare sent
+      '+' (43) apart from the other 63 characters (docs/decisions.md 131).
+      Every class outside the alphabet is above 63 (base64.h). So each test
+      on a class answers the same for every alphabet character. body_loop
+      takes a byte from rb_u8 only as base64_class's argument. Neither
+      body_loop nor base64_step compares a value with a character constant.
+    paths:
+      include: [pem.c]
+    pattern-either:
+      - patterns:
+          - pattern-inside: |
+              static int body_loop(...) {
+                ...
+              }
+          - pattern: rb_u8(...)
+          - pattern-not-inside: base64_class(rb_u8(...))
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  static int body_loop(...) {
+                    ...
+                  }
+              - pattern-inside: |
+                  static int base64_step(...) {
+                    ...
+                  }
+          - pattern-either:
+              - pattern: $A == $C
+              - pattern: $A != $C
+              - pattern: $A < $C
+              - pattern: $A <= $C
+              - pattern: $A > $C
+              - pattern: $A >= $C
+          - metavariable-regex:
+              metavariable: $C
+              regex: ^'
+
+  - id: inv-23-no-division-in-mlkem
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-23: the ML-KEM sources use no division or modulo operator,
+      ever — KyberSlash was a compiler emitting a division instruction
+      on secret-derived values. Reduce with the module's Barrett or
+      Montgomery multiply-shift helpers, and write loop bounds as
+      literals.
+    paths:
+      include: ['mlkem*']
+    pattern-either:
+      - pattern: '$A / $B'
+      - pattern: '$A % $B'
+      - pattern: '$A /= $B'
+      - pattern: '$A %= $B'
+
+  - id: inv-10-seq-reset-only-in-record
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-10: only rec_dir_update (record.c) may reset a sequence
+      counter. A reset anywhere else can repeat a nonce under a live
+      key.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, record.c]
+    pattern-either:
+      - pattern: $D.seq = 0
+      - pattern: $D->seq = 0
+
+  - id: inv-4-one-draw-path
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-4: every draw goes through rand_draw (rand_draw.h), which calls the
+      session's cfg.rand_bytes under RAND=session and ch_rand_bytes under
+      RAND=extern and RAND=drbg. A ch_rand_bytes call anywhere else takes
+      bytes from the image's one generator in a build where each session
+      names its own source, and a RAND=session object would then import a
+      hook no image defines. rand_draw.h is excluded because rand_draw's
+      body is the one call; drbg.c because it defines the hook.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, rand_draw.h, drbg.c]
+    pattern: ch_rand_bytes(...)
+
+  - id: inv-4-randomness-files
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-4: randomness is consumed at sixteen audited sites, all in eight
+      files: handshake_flight.c, handshake_groups.c,
+      handshake_client_auth.c, srv_flight.c, srv_kex.c, srv_resume.c,
+      srv_auth.c and srv_mldsa.c. This rule refuses a rand_draw call in any
+      other file; inv-4-randomness-calls holds the count inside those
+      eight. A new call site needs its own seeding
+      audit — amend docs/invariants.md in the same PR. rand_draw.h is
+      excluded because it defines rand_draw, not because it may call it.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, rand_draw.h,
+                handshake_flight.c, handshake_groups.c, handshake_client_auth.c, srv_auth.c,
+                srv_flight.c, srv_kex.c, srv_resume.c, srv_mldsa.c]
+    pattern: rand_draw(...)
+
+  - id: inv-4-randomness-calls
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-4: the sixteen rand_draw calls in the eight files
+      inv-4-randomness-files admits sit in fourteen functions of eleven
+      names. hsf_begin (handshake_flight.c) holds three: the key-share
+      scalar, the ClientHello random and the ML-KEM seed. Each of the
+      other thirteen holds one: draw_p256_key (handshake_groups.c),
+      srv_send_server_hello (srv_flight.c), srv_kex_begin, encapsulate,
+      p256_share and p521_share (srv_kex.c), srv_send_new_session_ticket
+      (srv_resume.c), sign_rsa_pss and sign_ecdsa (srv_auth.c, and the
+      client's in handshake_client_auth.c), and sign_content
+      (srv_mldsa.c, and the client's in handshake_client_auth.c), the
+      ML-DSA-87 hedge of PROFILE=cnsa2. A call in any other function, a
+      second call in one of the thirteen or a
+      fourth in hsf_begin is a new site. It needs its own seeding audit — amend
+      docs/invariants.md in the same PR.
+    paths:
+      include: [handshake_flight.c, handshake_groups.c, handshake_client_auth.c, srv_auth.c,
+                srv_flight.c, srv_kex.c, srv_resume.c, srv_mldsa.c]
+    pattern-either:
+      # A call outside the functions of the eleven names.
+      - patterns:
+          - pattern: rand_draw(...)
+          - pattern-not-inside: '$T hsf_begin(...) { ... }'
+          - pattern-not-inside: '$T draw_p256_key(...) { ... }'
+          - pattern-not-inside: '$T srv_kex_begin(...) { ... }'
+          - pattern-not-inside: '$T srv_send_server_hello(...) { ... }'
+          - pattern-not-inside: '$T encapsulate(...) { ... }'
+          - pattern-not-inside: '$T p256_share(...) { ... }'
+          - pattern-not-inside: '$T p521_share(...) { ... }'
+          - pattern-not-inside: '$T srv_send_new_session_ticket(...) { ... }'
+          - pattern-not-inside: '$T sign_rsa_pss(...) { ... }'
+          - pattern-not-inside: '$T sign_ecdsa(...) { ... }'
+          - pattern-not-inside: '$T sign_content(...) { ... }'
+      # A function other than hsf_begin that holds two calls. Inside a
+      # function body, `...` also matches statements nested in a branch,
+      # a loop or a block, so the two calls match wherever they sit.
+      - patterns:
+          - pattern: |
+              $T $F(...) {
+                ...
+                <... rand_draw(...) ...>;
+                ...
+                <... rand_draw(...) ...>;
+                ...
+              }
+          - pattern-not: '$T hsf_begin(...) { ... }'
+      # hsf_begin holding a fourth call.
+      - pattern: |
+          $T hsf_begin(...) {
+            ...
+            <... rand_draw(...) ...>;
+            ...
+            <... rand_draw(...) ...>;
+            ...
+            <... rand_draw(...) ...>;
+            ...
+            <... rand_draw(...) ...>;
+            ...
+          }
+
+  - id: inv-1-seal-only-in-record
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-1: record protection is the only sealing path on the TLS
+      transport, and quic_packet.c is the only one on the QUIC
+      transport, where RFC 9001 §5.3 protects a packet and there is no
+      record layer (docs/quic.md). srv_ticket.c seals one thing that is
+      neither, a server's resumption ticket, under a key of its own with
+      a random nonce per ticket (srv_ticket.h). Direct AEAD use anywhere
+      else bypasses sequence-number and length discipline. aead.c is
+      excluded as the definition site.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, record.c, aead.c,
+                quic_packet.c, srv_ticket.c]
+    pattern-either:
+      - pattern: aead_seal(...)
+      - pattern: aead_open(...)
+
+  - id: inv-5-profiled-cert-parser
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-5: exactly one certificate parser per trust mode. DER and
+      X.509 readers live in x509_der.c behind x509.c's profile walker,
+      and the der_parse in p256.c and the one in p384.c each read
+      exactly one ECDSA-Sig-Value. x509_ca.c reads the same DER for
+      provisioning and returns no verdict. x509_pem.c reads the subject
+      and the key of a provisioned certificate, and a P-256 private key.
+      It returns no verdict either. pem_files.c calls it, and no
+      library source calls the calls of pem_files.c (docs/decisions.md
+      131). x509_client.c calls its certificate reader too, for the leaf
+      a client sent to a server that names pins (docs/decisions.md 257).
+      x509_end_point.c reads a certificate's signatureAlgorithm for
+      the tls-server-end-point value of a SCRAM=on object, and returns a
+      hash and no verdict (docs/decisions.md 222). x509_fields.c reads a
+      certificate's fields for the caller of an X509_FIELDS=on object,
+      and returns ranges and no verdict (docs/decisions.md 259).
+      x509_fields_calls.c gives that caller its calls over the bodies in
+      x509_fields.c, x509_fields_values.c and x509_fields_text.c.
+      x509_fields_values.c reads five of its extensions' values for the
+      same caller, and returns values and no verdict. x509_fields_arcs.c
+      reads an OBJECT IDENTIFIER's arcs for the same caller, and returns
+      arcs and no verdict (docs/decisions.md 281).
+      x509_fields_content.c holds each value the two files give to
+      X.690's content rules, and returns a yes or a no to them. The
+      x509_extension_*.c files hold an extension's value to its RFC's
+      notation for the same caller, and return a yes or a no to it
+      (docs/decisions.md 264). x509_client_ecdsa.c, x509_client_rsa.c and
+      x509_client_mldsa.c compile x509.c's text once more each, for the
+      chain a client sends to a server, and x509_client.c calls the copy
+      of the CA key's algorithm (docs/decisions.md 257). x509_client.c also frames a
+      client's list and reads its leaf as far as its key, and returns
+      bytes and no verdict. x509_public_key_check.c holds a
+      certificate's key to its algorithm for the same caller, and
+      returns a yes or a no to it (docs/decisions.md 266). It also
+      returns the two INTEGERs of an RSA key that it takes, and no
+      verdict about them (docs/decisions.md 276). webpki_cert.c and webpki_ext.c record
+      whether each certificate the TRUST=webpki walk parses holds to the
+      rules of those files, and webpki_values.c holds an anchor's
+      certificate to them and returns a yes or a no (docs/decisions.md
+      265). The
+      webpki_*.c files
+      read it for the TRUST=webpki chain
+      verifier docs/webpki.md describes, which only that object packages,
+      and webpki_crl.c and webpki_crl_check.c read the CRLs a server of
+      that object checks its client's chain against (docs/decisions.md
+      262).
+      A call anywhere else is a parser growing. Tripwire grade: this
+      catches honest drift by name, not a reintroduction under another
+      name.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, p256.c, p384.c, x509.c,
+                x509_client.c, x509_client_ecdsa.c, x509_client_rsa.c, x509_client_mldsa.c,
+                x509_der.c, x509_ca.c, x509_pem.c, x509_end_point.c, x509_fields.c, x509_fields_values.c,
+                x509_fields_calls.c, x509_fields_arcs.c,
+                x509_fields_content.c, x509_extension_check.c, x509_extension_names.c,
+                x509_extension_or_address.c, x509_extension_policies.c, x509_extension_resources.c,
+                x509_public_key_check.c, pem_files.c, webpki.h,
+                webpki_time.c, webpki_name.c, webpki_spki.c, webpki_sigalg.c, webpki_ext.c, webpki_cert.c,
+                webpki_crl.c, webpki_crl_check.c, webpki_values.c]
+    patterns:
+      - pattern: $F(...)
+      # The prefix has to start a name component: the whole identifier,
+      # or the part right after an underscore. A substring match read
+      # `quic_header_protect` as a DER reader, because "header" ends in
+      # the letters "der".
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(.*_)?(x509_|asn1_|der_).*
+      # The one public entry point is not a second parser; its own
+      # call-site rule is inv-20-cert-entry-point. The entry for a
+      # client's chain, the two copies it picks from and the two readers
+      # of a client's leaf have their own rules too,
+      # inv-20-client-chain-entry, inv-20-client-chain-copies and
+      # inv-20-client-leaf-readers.
+      - metavariable-pattern:
+          metavariable: $F
+          patterns:
+            - pattern-not: x509_verify_leaf
+            - pattern-not: x509_verify_client_leaf
+            - pattern-not: x509_client_chain_ecdsa
+            - pattern-not: x509_client_chain_rsa
+            - pattern-not: x509_client_chain_mldsa
+            - pattern-not: x509_client_read_leaf
+            - pattern-not: x509_client_read_key
+
+  - id: inv-26-aes-public-keys-only
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-26: AES sees public keys and one family of traffic keys, and
+      this rule holds the public half. RFC 9001 fixes AES-128-GCM for
+      Initial packets (§5.2), AES-128-ECB for their header protection
+      (§5.4.3) and AES-128-GCM under a printed key for the Retry tag
+      (§5.8), and every key those three use is public. So quic_initial.c
+      and quic_retry.c are the only library sources that may name an
+      aes_ or gcm_ entry outside the aes_traffic_ and gcm_traffic_
+      families; aes.c, gcm.c with gcm_ghash.h, the GHASH bodies it
+      includes, the three AES implementations, and
+      ghash_hw.c, gcm_hw.c, gcm_vaes.c, gcm_avx512.c,
+      gcm_avx512_kernel.c, gcm_arm64.c and gcm_arm64_eor3.c, the GHASH,
+      the whole-block counter mode and the whole AEADs a host object adds,
+      are excluded as the definition sites, and gcm_vaes.h, gcm_avx512.h,
+      gcm_avx512_kernel.h, gcm_arm64.h and gcm_arm64_passes.h with them,
+      whose inline entries call gcm_hw.c's loops, the kernels or the arm64
+      copies for gcm.c and whose functions gcm_avx512.c's and
+      gcm_arm64.c's entries call. ch_aes_block
+      joins the family because an AES=extern build leaves that hook to
+      the image, and a library source calling it would run AES on a key
+      of its choosing exactly as a call to aes_ would. A use anywhere
+      else is a key from the TLS key schedule arriving at a public-key
+      entry, which may be the lookup-table cipher, and this tree then has
+      a timing story to defend (docs/decisions.md entry 6). The traffic
+      families are inv-26-aes-traffic-keys-only's. Tripwire grade: this
+      catches honest drift by name, not a reintroduction under another
+      name. This rule reads calls and values alone. Building a key is the
+      compiler's to refuse: aes.h declares aes_public_key
+      incomplete, aes_public_key.h holds the body, and only the sources
+      tools/quic-footprint.py lists include it, which
+      `make lint-quic-surface` checks. docs/invariants.md INV-26 states
+      what that closes and what review still owes.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, quic_initial.c,
+                quic_retry.c, aes.c, gcm.c, quic_aes_soft.c,
+                aes_hw.c, aes_extern.c, ghash_hw.c, gcm_hw.c, gcm_vaes.c,
+                gcm_vaes.h, gcm_avx512.c, gcm_avx512.h, gcm_avx512_kernel.c,
+                gcm_avx512_kernel.h, gcm_ghash.h, gcm_arm64.c, gcm_arm64_eor3.c,
+                gcm_arm64.h, gcm_arm64_passes.h]
+    pattern-either:
+      # A call. `make lint-quic-surface` fails when a function, a
+      # function-like macro or a typedef in aes.h, aes_block.h,
+      # gcm.h, ghash_hw.h, gcm_hw.h, gcm_vaes.h, gcm_avx512.h or
+      # gcm_avx512_kernel.h is named anything but aes_ or
+      # gcm_, so this prefix family matches a symbol any of them gains
+      # tomorrow rather than assuming it. The lookahead leaves the two
+      # traffic families to the rule below, and nothing else.
+      - patterns:
+          - pattern: $F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(?!(aes|gcm)_traffic_)(aes|gcm|ch_aes)_
+      # The name as a value rather than a call: &aes_encrypt_block, a
+      # function pointer initialized or assigned from the name, the
+      # name passed as an argument. The branch above misses all three,
+      # because the later call through that pointer binds $F to the
+      # pointer's own name. A direct call matches this branch as well,
+      # so semgrep reports one call twice.
+      - patterns:
+          - pattern: $F
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(?!(aes|gcm)_traffic_)(aes|gcm|ch_aes)_
+
+  - id: inv-26-aes-traffic-keys-only
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-26: the traffic half. A -DCH_SUITE_AES_GCM build hands AES the
+      keys of TLS_AES_128_GCM_SHA256 and TLS_AES_256_GCM_SHA384, which the
+      TLS key schedule derives and which are secret, and every entry that
+      takes one begins aes_traffic_ or gcm_traffic_. record.c, which
+      protects TLS records, quic_packet.c, which protects QUIC
+      Handshake and 1-RTT packets and their headers, quic_keys.c,
+      which stores each QUIC key's schedule through
+      aes_traffic_key_store in a host object (docs/decisions.md 160),
+      and through gcm_traffic_key_store the powers of a packet protection
+      key's hash subkey beside it (docs/decisions.md 234),
+      and srv_ticket.c, which seals a PROFILE=cnsa2 server's tickets
+      under AES-256-GCM with ch_srv_cfg.ticket_key and opens them with
+      it or with ticket_key_previous (docs/decisions.md 162 and 220),
+      are the four library sources that may name them; aes.c and gcm.c are excluded
+      as the definition sites. ct.h refuses that build unless it is a
+      host object, whose caller states the instructions' timing in
+      ch_cfg.cpu, or takes AES=extern and asserts the peripheral's
+      (CH_AES_EXTERN_CONSTANT_TIME), and a host object records the
+      instructions in every traffic key's schedule, so a traffic key never
+      meets the S-box, and aes_traffic_key.h, the type's body,
+      is included by the same files and no other, which
+      `make lint-quic-surface` checks. A use anywhere else is a traffic
+      key on a path nobody reviewed for it. Tripwire grade, as above.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, record.c,
+                quic_packet.c, quic_keys.c, srv_ticket.c, aes.c, gcm.c]
+    pattern-either:
+      - patterns:
+          - pattern: $F(...)
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(aes|gcm)_traffic_
+      - patterns:
+          - pattern: $F
+          - metavariable-regex:
+              metavariable: $F
+              regex: ^(aes|gcm)_traffic_
+
+  - id: inv-8-sha1-dnssec-only
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-8: SHA-1 is a DNSSEC hash alone. dnssec.c calls it for NSEC3 owner
+      names and DS digests of type 1 (RFC 5155, RFC 4034), under CH_DNSSEC.
+      No TLS path may call it: SHA-1 is broken for collisions, and TLS 1.3
+      uses none of it. sha1.c defines the calls and is excluded.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, sha1.c, dnssec.c]
+    pattern-either:
+      - pattern: sha1_init(...)
+      - pattern: sha1_update(...)
+      - pattern: sha1_final(...)
+
+  - id: inv-6-no-pkcs1
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-6: PKCS#1 v1.5 lives in rsa_pkcs1.c and its four callers,
+      webpki_sigalg.c, as signature verify over a public chain,
+      dnssec.c, as the RSA check of a DNSSEC signature, jws.c, as the
+      RS256 check of a JWS, and jws_sign.c, as the RS256 signer of a JWS
+      for tests and tools (docs/decisions.md 223), and only the
+      TRUST=webpki object packages those files (docs/webpki.md). Every other file, the device modes' cert files
+      included, sees RSA as PSS verify only, and v1.5 encryption
+      padding exists nowhere: that padding imports
+      Bleichenbacher-shaped risk. Tripwire grade: this catches honest
+      drift by name, not a reintroduction under another name.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, rsa_pkcs1.c, webpki_sigalg.c,
+                dnssec.c, jws.c, jws_sign.c]
+    patterns:
+      - pattern: $F(...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: .*pkcs1.*
+
+  - id: inv-20-cert-entry-point
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: x509_verify_leaf has one audited call site, in
+      handshake_auth.c, where every failure feeds the alert and wipe
+      discipline. A new call site needs its own audit — amend
+      docs/invariants.md in the same PR. x509.c is excluded because
+      it defines the entry, not because it may call it.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, handshake_auth.c, x509.c]
+    pattern: x509_verify_leaf(...)
+
+  - id: inv-20-client-chain-entry
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: x509_verify_client_leaf verifies the chain a client sent
+      under the key of the clients' CA (docs/decisions.md 257). It has
+      one audited call site in each form of the device arm,
+      srv_client_auth_device.c and, under PROFILE=cnsa2,
+      srv_client_auth_mldsa.c, where every failure feeds the alert and
+      wipe discipline of the server's handler and CertificateVerify
+      follows under the key it returns. A new call site needs its own
+      audit. x509_client.c is excluded because it defines the entry, not
+      because it may call it.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, x509_client.c,
+                srv_client_auth_device.c, srv_client_auth_mldsa.c]
+    pattern: x509_verify_client_leaf(...)
+
+  - id: inv-20-client-leaf-readers
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: x509_client_read_leaf frames the list a client sent and
+      reads its leaf as far as its key, and x509_client_read_key reads
+      that key (docs/decisions.md 257). Neither verifies anything. Their
+      audited call sites are the two forms of the device arm.
+      srv_client_auth_device.c compares the hash of the leaf's key with
+      the server's pins, and srv_client_auth_mldsa.c compares the key
+      itself under PROFILE=cnsa2. Each keeps the key for the
+      CertificateVerify only when a pin names it. A second caller could
+      take a key that no pin and no CA key vouches for. x509_client.c is
+      excluded because it defines both, not because it may call them.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, x509_client.c,
+                srv_client_auth_device.c, srv_client_auth_mldsa.c]
+    pattern-either:
+      - pattern: x509_client_read_leaf(...)
+      - pattern: x509_client_read_key(...)
+
+  - id: inv-20-client-chain-copies
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: x509_client_chain_ecdsa, x509_client_chain_rsa and
+      x509_client_chain_mldsa are the copies of x509.c's entry for the
+      chain a client sent (docs/decisions.md 257). x509_verify_client_leaf
+      in x509_client.c is the one caller of each. It calls the copy of the
+      CA key's algorithm and writes that algorithm beside the leaf's key.
+      A second caller could verify CertificateVerify under the key with
+      another algorithm.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, x509_client.c]
+    pattern-either:
+      - pattern: x509_client_chain_ecdsa(...)
+      - pattern: x509_client_chain_rsa(...)
+      - pattern: x509_client_chain_mldsa(...)
+
+  - id: inv-20-webpki-leaf-pin-entry
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: webpki_verify_leaf_pin, the rule for a chain under SPKI pins
+      alone, has one audited call site, in handshake_auth.c, where every
+      failure feeds the alert and wipe discipline and CertificateVerify
+      follows under the key it returns. webpki_pin.c is excluded because
+      it defines the entry, not because it may call it.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, handshake_auth.c, webpki_pin.c]
+    pattern: webpki_verify_leaf_pin(...)
+
+  - id: inv-20-webpki-leaf-key-reader
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: webpki_read_certificate_key reads a certificate only as far
+      as its key and judges nothing after it, so its one caller is
+      webpki_verify_leaf_pin in webpki_pin.c, which compares the key with
+      the pins. A caller that took its answer for a verified certificate
+      would skip the extensions, the dates and the names. webpki_cert.c is
+      excluded because it defines the reader.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, webpki_pin.c, webpki_cert.c]
+    pattern: webpki_read_certificate_key(...)
+
+  - id: inv-20-provisioning-entry
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: ch_pubkey_from_pem is provisioning, called by firmware
+      and by no library source. A call from inside the library would
+      put the certificate reader on a path peer input can reach, which
+      is the fact INV-5's containment rests on. x509_ca.c is excluded
+      because it defines the entry, not because it may call it.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, x509_ca.c]
+    pattern: ch_pubkey_from_pem(...)
+
+  - id: inv-20-pem-files-entry
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: ch_chain_from_pem, ch_p256_key_from_pem,
+      ch_rsa_key_from_pem, ch_mldsa_key_from_pem and ch_anchors_from_pem
+      are provisioning calls. A program calls them
+      while it reads its operator's files, and no library source calls
+      them. A call from
+      inside the library would put x509_pem.c's key readers and
+      pem_blocks.c on a path peer input can reach, which is the fact
+      INV-5's containment rests on. One reader of x509_pem.c takes peer
+      input by design: x509_client.c calls x509_pem_read_subject_key on
+      the leaf a client sent (docs/decisions.md 257).
+      pem_files.c is excluded because it defines the calls, not because
+      it may call them.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, pem_files.c]
+    pattern-either:
+      - pattern: ch_chain_from_pem(...)
+      - pattern: ch_p256_key_from_pem(...)
+      - pattern: ch_rsa_key_from_pem(...)
+      - pattern: ch_mldsa_key_from_pem(...)
+      - pattern: ch_anchors_from_pem(...)
+
+  - id: inv-71-public-shake-matrix-only
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-71: shake128_init_public starts a SHAKE128 context after whose
+      calls no wipe of the stack below runs (docs/decisions.md 236). Its
+      input must be public: the seed rho and the two indices of a matrix
+      entry, which ML-KEM's encapsulation key and ML-DSA-87's public key
+      carry in the clear. So mlk_sample_ntt (mlkem_sample.c) and
+      mld_sample_ntt_cpu (mldsa_poly.c) are the only functions that may
+      call it or its copy shake128_init_public_hw, and sha3.c, which
+      defines it, is excluded. A call anywhere else leaves in the stack
+      what a body computed from its input. It needs its own argument
+      that the input is public: amend docs/invariants.md in the same PR.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, sha3.c]
+    patterns:
+      - pattern-either:
+          - pattern: shake128_init_public(...)
+          - pattern: shake128_init_public_hw(...)
+      - pattern-not-inside: '$T mlk_sample_ntt(...) { ... }'
+      - pattern-not-inside: '$T mld_sample_ntt_cpu(...) { ... }'
+
+  - id: inv-17-secret-keccak-body-in-entry
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-17: keccak_avx2_shake256_squeeze, keccak_avx512_shake256_squeeze_x8
+      and keccak_neon_shake256_squeeze squeeze secret SHAKE256 streams on
+      the multi-state Keccak and wipe nothing (docs/decisions.md 309 and
+      337). Their entries, keccak_avx2_shake256, keccak_avx512_shake256_x8
+      and keccak_neon_shake256, wipe the states, the stack below the body
+      and the vector registers after the call. So each body may run inside
+      its own entry alone. A call anywhere else leaves the secret lanes in
+      the stack and in the vector registers. Call the entry.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl]
+    patterns:
+      - pattern-either:
+          - pattern: keccak_avx2_shake256_squeeze(...)
+          - pattern: keccak_avx512_shake256_squeeze_x8(...)
+          - pattern: keccak_neon_shake256_squeeze(...)
+      - pattern-not-inside: 'void keccak_avx2_shake256(...) { ... }'
+      - pattern-not-inside: 'void keccak_avx512_shake256_x8(...) { ... }'
+      - pattern-not-inside: 'void keccak_neon_shake256(...) { ... }'
+
+  - id: inv-69-keccak-neon-sha3-form-public
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-69: keccak_neon_permute_x3 runs the pair of its three states on
+      RAX1, XAR and BCAX beside EOR3. CH_CPU_CONSTANT_TIME_EOR3 states the
+      timing of EOR3 alone (docs/decisions.md 244), so the form takes a
+      secret only where the session's value holds CH_CPU_CONSTANT_TIME_SHA3
+      (docs/decisions.md 347). keccak_neon_permute_x3_cpu makes that
+      choice for the secret streams, and keccak_neon_shake128_start_x3,
+      mlk_sample_x3_neon and mld_sample_ntt_neon run the form on the
+      streams of the public seed rho. So those four functions alone may
+      call it. A call anywhere else may run a secret on an instruction
+      whose timing no bit states. Call keccak_neon_permute_x3_cpu.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl]
+    patterns:
+      - pattern: keccak_neon_permute_x3(...)
+      - pattern-not-inside: '$T keccak_neon_permute_x3_cpu(...) { ... }'
+      - pattern-not-inside: '$T keccak_neon_shake128_start_x3(...) { ... }'
+      - pattern-not-inside: '$T mlk_sample_x3_neon(...) { ... }'
+      - pattern-not-inside: '$T mld_sample_ntt_neon(...) { ... }'
+
+  - id: inv-20-no-time-calls
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-20: the library never reads a clock. Certificate validity
+      is CA reissuance policy, not a device-side time check; the
+      target has no clock worth trusting. Complements
+      inv-2-freestanding's time.h include ban at the call level.
+      test/timing_test.c calls clock_gettime legitimately and sits in the
+      standard excludes.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl]
+    pattern-either:
+      - pattern: time(...)
+      - pattern: clock_gettime(...)
+      - pattern: gettimeofday(...)
+      - pattern: localtime(...)
+      - pattern: gmtime(...)
+
+  - id: inv-18-no-global-mutable-state
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      INV-18: no library-global mutable state — all state lives in
+      the caller's ch_tls, so sessions cannot interfere. drbg.c is
+      the sole documented exception and ships outside the packaged
+      library object. const tables are fine.
+    paths:
+      include: ['*.c', '*.h']
+      exclude: [test, proof, fuzz, spec, bench, bin, examples, openssl, drbg.c]
+    # A regex rule on purpose: the C grammar parses const-qualified
+    # custom typedefs inconsistently, so AST patterns either miss
+    # them or flag const tables. clang-format puts file-scope
+    # declarations at column 0, so a column-anchored `static` is a
+    # top-level declaration; the lookahead drops const, and the
+    # paren class drops prototypes and definitions. Function-scope
+    # statics are not caught — tripwire grade, stated in the doc.
+    pattern-regex: '(?m)^static\s+(?!const\b)[^();]*?(=[^;]*)?;'
+
+  - id: inv-81-receive-set-wipe-clears-bits
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-81: a wipe of a 1-RTT receive set clears its bit of
+      app_rx_installed after it, in the same function, and a wipe of all
+      three writes app_rx_installed = 0. A wiped set is all zero bytes, and
+      the AEAD takes zero bytes as a key. With the bit left set a packet
+      sealed under zero bytes opens. Structural grade: it holds every wipe
+      of app_rx by name, not one under another name.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples]
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: ct_wipe(&$Q->app_rx[$SET], $N);
+              - pattern-not-inside: |
+                  ct_wipe(&$Q->app_rx[$SET], $N);
+                  ...
+                  $Q->app_rx_installed &= (uint8_t)~QUIC_KEY_SET_BIT($SET);
+          - patterns:
+              - pattern: ct_wipe($Q->app_rx, $N);
+              - pattern-not-inside: |
+                  ct_wipe($Q->app_rx, $N);
+                  ...
+                  $Q->app_rx_installed = 0;
+
+  - id: inv-81-previous-set-move-sets-bit
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-81: a key update that moves a set into app_rx[CH_QUIC_KEY_PREVIOUS]
+      sets that slot's bit of app_rx_installed after it, so a packet the
+      peer sealed before the update still opens (RFC 9001 §6.5).
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples]
+    patterns:
+      - pattern: $Q->app_rx[CH_QUIC_KEY_PREVIOUS] = $X;
+      - pattern-not-inside: |
+          $Q->app_rx[CH_QUIC_KEY_PREVIOUS] = $X;
+          ...
+          $Q->app_rx_installed |= QUIC_KEY_SET_BIT(CH_QUIC_KEY_PREVIOUS);
+
+  - id: inv-81-server-read-announce-guarded
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-81: a server driver reports 1-RTT read inside the branch that
+      application_read_keys_held guards. The step that reads the client's
+      Finished derives no key, and the caller may have discarded the 1-RTT
+      sets since the flight. An unguarded report sets the read bit over sets
+      of zero bytes.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples]
+    patterns:
+      - pattern: announce($Q, CH_LEVEL_APPLICATION, CH_KEY_READ);
+      - pattern-not-inside: |
+          if (application_read_keys_held($Q)) { ... }
+      - pattern-not-inside: |
+          $Q->app_rx_installed = $BITS;
+          ...
+
+  - id: inv-81-open-reads-session-bits
+    languages: [c]
+    severity: ERROR
+    message: >-
+      INV-81: a library call of quic_packet_open_application passes the
+      session's own app_rx_installed beside its app_rx. A constant there
+      opens packets under a set the session does not hold, which is all
+      zero bytes.
+    paths:
+      exclude: [test, proof, fuzz, spec, bench, bin, examples]
+    patterns:
+      - pattern: quic_packet_open_application($C, $Q->app_rx, $P, ...)
+      - pattern-not: quic_packet_open_application($C, $Q->app_rx, $Q->app_rx_installed, ...)

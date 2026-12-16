@@ -1,0 +1,14 @@
+invariant: INV-46
+file: src/mlkem.c
+catches: test/mlkem-builds.sh
+reason: mlkem.c names mlk_poly_sums_reduce for mlk_sums_reduce under
+  CH_CPU_RUNTIME, so a host object's sessions run mlkem_poly.c's loop in
+  place of the vector reduction of a row's sums. Every vector passes,
+  because the loop computes the same coefficients, so the script compiles
+  mlkem.c as a host object does and requires it to call
+  mlk_vector_sums_reduce and not mlk_poly_sums_reduce.
+
+--- old
+#define mlk_sums_reduce mlk_vector_sums_reduce
+--- new
+#define mlk_sums_reduce mlk_poly_sums_reduce

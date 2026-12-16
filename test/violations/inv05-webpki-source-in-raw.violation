@@ -1,0 +1,23 @@
+invariant: INV-5
+file: Makefile
+catches: test/lint-trust-separation.sh
+reason: TRUST=raw-rsa's filter stops removing the webpki*.c files, so the
+  raw object packages the web PKI hostname and date readers that INV-5
+  says only the TRUST=webpki object carries. The lint reads the webpki
+  file list from git rather than from the filter, so it objects.
+  The edit carries the arm's ifeq line because three arms now write that
+  same filter -- raw-rsa, raw-ecdsa and none -- and an edit that matches
+  more than once is refused as ambiguous rather than applied.
+
+--- old
+ifeq ($(TRUST),raw-rsa)
+TRUST_DEF :=
+PIN_DEF :=
+PUBLIC_CA :=
+TRUST_FILTER := $(PEM_READER_SRCS) src/x509.c src/x509_ca.c $(WEBPKI_SRCS)
+--- new
+ifeq ($(TRUST),raw-rsa)
+TRUST_DEF :=
+PIN_DEF :=
+PUBLIC_CA :=
+TRUST_FILTER := $(PEM_READER_SRCS) src/x509.c src/x509_ca.c

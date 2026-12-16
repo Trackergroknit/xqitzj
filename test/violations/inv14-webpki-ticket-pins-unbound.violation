@@ -1,0 +1,16 @@
+invariant: INV-14
+file: src/webpki_ticket.c
+catches: webpki_resume_test
+reason: the configuration hash leaves out the SPKI pins, so a ticket issued
+  under one pin set resumes under another, and a resumed handshake
+  checks no key against the new pins. The pin-set row objects.
+
+--- old
+    hash_len(cpu, &s, cfg->spki_pin_count);
+    const uint8_t *pin = cfg->spki_pins;
+    for (size_t i = 0; i < cfg->spki_pin_count; i++) {
+        config_update(cpu, &s, pin, SHA256_LEN);
+        pin += SHA256_LEN;
+    }
+--- new
+    (void)cfg->spki_pins;

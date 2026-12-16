@@ -1,0 +1,15 @@
+invariant: INV-5
+file: Makefile
+catches: test/lint-trust-separation.sh
+reason: WEBPKI_SRCS stops listing webpki_sigalg.c, a file git tracks, so
+  the TRUST=webpki object leaves out the signature dispatch its chain
+  walk calls, and the list no longer names every webpki*.c file the
+  tree holds. The lint requires the TRUST=webpki object to package
+  every root webpki*.c file git tracks, so it objects.
+
+--- old
+WEBPKI_SRCS := src/webpki_time.c src/webpki_name.c src/webpki_spki.c src/webpki_sigalg.c src/webpki_ext.c \
+                src/webpki_cert.c src/webpki.c
+--- new
+WEBPKI_SRCS := src/webpki_time.c src/webpki_name.c src/webpki_spki.c src/webpki_sigalg.c src/webpki_ext.c \
+                src/webpki.c

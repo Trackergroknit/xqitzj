@@ -1,0 +1,20 @@
+invariant: INV-22
+file: src/tcp_read.c
+catches: tcp_nonblocking_loop_test
+reason: ch_read_in_place answers the peer's close_notify with this side's
+  own, sealed into reply, as TLS 1.2 required and RFC 9846 section 6.1
+  dropped. A caller sends what reply holds, so its own direction closes
+  before it has written what it still owes. bin/tcp_nonblocking_loop_test
+  requires the read of a close_notify to write nothing into reply.
+
+--- old
+    if (rc == CH_OK || rc == CH_TCP_AGAIN || rc == CH_ECLOSED) {
+        return rc;
+    }
+--- new
+    if (rc == CH_ECLOSED && t->keys) {
+        (void)tlsi_seal_alert(t, 1, ALERT_CLOSE_NOTIFY, reply, &result->reply_len);
+    }
+    if (rc == CH_OK || rc == CH_TCP_AGAIN || rc == CH_ECLOSED) {
+        return rc;
+    }

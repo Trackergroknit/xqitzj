@@ -1,0 +1,11 @@
+invariant: INV-17
+file: src/session.c
+catches: unit
+reason: the read key survives the peer's close_notify, although nothing is
+  read after it, so SRAM holds a live key for the rest of the session.
+
+--- old
+void tlsi_close_read_side(ch_tls_priv *t) {
+    ct_wipe(&t->rd, sizeof t->rd);
+--- new
+void tlsi_close_read_side(ch_tls_priv *t) {

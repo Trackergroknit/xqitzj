@@ -1,0 +1,15 @@
+invariant: INV-5
+file: src/pem_files.c
+catches: pem_files_test
+reason: the key call reads an EC PARAMETERS block and does not ask which
+  curve it names, so secp384r1's parameters, or any 10 bytes of DER, pass
+  above a P-256 key. The ruling admits prime256v1's alone
+  (docs/decisions.md 131). test_key_parameters writes secp384r1's and a
+  changed OID and requires CH_EINVAL.
+
+--- old
+    return read_blocks(pem, pem_len, PEM_LABEL_EC_PARAMETERS, &p, PEM_LABEL_EC_PRIVATE_KEY, &w) &&
+           x509_pem_parameters_are_p256(parameters, p.len) &&
+--- new
+    (void)x509_pem_parameters_are_p256;
+    return read_blocks(pem, pem_len, PEM_LABEL_EC_PARAMETERS, &p, PEM_LABEL_EC_PRIVATE_KEY, &w) &&

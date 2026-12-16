@@ -1,0 +1,536 @@
+# bench/record.sh on Apple M1 Pro (arm64), Darwin 25.6.0, 2026-10-28, tree v0.2.0-280-gbbfd316a-dirty
+# Apple clang version 21.0.0 (clang-2100.3.34.2); cc -Wall -Wextra -Wpedantic -Werror -std=c11 -O2 -D_DEFAULT_SOURCE -Wvla -DCH_RAND_EXTERN -DCH_SUITE_AES_GCM -DCH_CPU_RUNTIME -I. -Ibench; the build column is the ch_cfg.cpu value the rows run under, -DBENCH_CPU: 0x3 states the AES instructions, and 0x7 adds CH_CPU_CONSTANT_TIME_MULTIPLY, the vector Poly1305; ch_cfg.cpu 0x83 adds CH_CPU_CONSTANT_TIME_SHA3 to 0x3, the AES-GCM passes with EOR3
+# zig 0.16.0 rows: bench/record_zig.zig, ReleaseFast, for this CPU; OpenSSL 3.5.9, whose rows' stages are openssl_ and the stage here that times one operation of its `speed -aead`
+# load average (1, 5, 15 min) before: 3.61 8.77 12.17; after: 4.26 7.38 11.20
+# ns: per record, the median of 5 runs, each the median of 15 batches of at least 1 ms; ns_per_byte and mb_per_s: per byte of the record's plaintext; spread_pct: the slowest run less the fastest, percent of ns; p10_ns and p90_ns: the batches at the 10th and 90th percentile over every run; # check lines: aead, build, record_bytes, a whole and its parts, the whole's ns, the parts' summed ns, and their difference
+aead,build,stage,record_bytes,ns,ns_per_byte,mb_per_s,spread_pct,p10_ns,p90_ns
+aes128gcm,ch_cfg.cpu 0x3,rec_seal,16,88.4,5.5257,181.0,3.2,85.9,91.2
+aes128gcm,ch_cfg.cpu 0x3,refill,16,7.1,0.4406,2269.4,3.1,6.8,7.3
+aes128gcm,ch_cfg.cpu 0x3,rec_open,16,94.2,5.8860,169.9,3.1,90.9,97.1
+aes128gcm,ch_cfg.cpu 0x3,rec_seal_without_aead,16,22.7,1.4173,705.6,3.2,22.0,23.4
+aes128gcm,ch_cfg.cpu 0x3,rec_open_without_aead,16,20.8,1.2991,769.8,3.2,20.1,21.4
+aes128gcm,ch_cfg.cpu 0x3,key_expansion,0,9.6,,,3.1,9.3,9.9
+aes128gcm,ch_cfg.cpu 0x3,key_wipe,0,14.4,,,3.2,14.0,14.8
+aes128gcm,ch_cfg.cpu 0x3,seal_aes_gcm,16,88.1,5.5037,181.7,3.2,85.5,90.8
+aes128gcm,ch_cfg.cpu 0x3,open_aes_gcm,16,97.8,6.1147,163.5,3.8,95.1,101.7
+aes128gcm,ch_cfg.cpu 0x3,aead_seal,16,63.5,3.9670,252.1,3.2,61.4,65.7
+aes128gcm,ch_cfg.cpu 0x3,aead_open,16,74.0,4.6254,216.2,3.3,72.7,75.9
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_in_place,16,24.9,1.5591,641.4,3.2,24.3,25.7
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_shifted,16,25.1,1.5682,637.7,3.1,24.9,25.7
+aes128gcm,ch_cfg.cpu 0x3,counter_blocks_in_place,16,16.7,1.0412,960.4,3.1,16.4,17.1
+aes128gcm,ch_cfg.cpu 0x3,counter_blocks_shifted,16,16.6,1.0385,962.9,3.2,16.2,17.1
+aes128gcm,ch_cfg.cpu 0x3,compute_tag,16,54.8,3.4273,291.8,3.2,53.8,56.9
+aes128gcm,ch_cfg.cpu 0x3,ghash_data,16,21.2,1.3268,753.7,3.1,21.1,22.0
+aes128gcm,ch_cfg.cpu 0x3,compute_tag_fixed,0,42.3,,,3.3,42.1,43.7
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_tail_in_place,16,8.3,0.5211,1919.2,3.8,,
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_tail_shifted,16,8.5,0.5296,1888.1,3.1,,
+# check,aes128gcm,ch_cfg.cpu 0x3,16,seal_aes_gcm = key_expansion + aead_seal + key_wipe,88.1,87.5,-0.6%
+# check,aes128gcm,ch_cfg.cpu 0x3,16,open_aes_gcm = key_expansion + aead_open + key_wipe,97.8,98.1,+0.2%
+# check,aes128gcm,ch_cfg.cpu 0x3,16,compute_tag = ghash_data + compute_tag_fixed,54.8,63.5,+15.8%
+# check,aes128gcm,ch_cfg.cpu 0x3,16,rec_seal = rec_seal_without_aead + aead_seal,88.4,86.1,-2.6%
+# check,aes128gcm,ch_cfg.cpu 0x3,16,rec_open = rec_open_without_aead + aead_open,94.2,94.8,+0.7%
+aes128gcm,ch_cfg.cpu 0x3,rec_seal,1024,245.8,0.2400,4165.8,3.4,231.5,249.7
+aes128gcm,ch_cfg.cpu 0x3,refill,1024,16.2,0.0158,63372.5,3.1,15.2,16.3
+aes128gcm,ch_cfg.cpu 0x3,rec_open,1024,240.7,0.2350,4254.8,2.7,227.1,244.1
+aes128gcm,ch_cfg.cpu 0x3,rec_seal_without_aead,1024,33.4,0.0326,30692.4,3.2,31.4,33.6
+aes128gcm,ch_cfg.cpu 0x3,rec_open_without_aead,1024,21.4,0.0209,47828.1,3.1,20.2,21.5
+aes128gcm,ch_cfg.cpu 0x3,seal_aes_gcm,1024,242.9,0.2372,4215.5,3.1,230.5,246.0
+aes128gcm,ch_cfg.cpu 0x3,open_aes_gcm,1024,246.7,0.2409,4151.3,2.9,231.6,251.3
+aes128gcm,ch_cfg.cpu 0x3,aead_seal,1024,209.9,0.2050,4878.4,3.1,197.6,211.9
+aes128gcm,ch_cfg.cpu 0x3,aead_open,1024,215.3,0.2102,4756.8,2.9,204.1,219.6
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_in_place,1024,109.5,0.1069,9351.6,3.0,106.0,113.4
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_shifted,1024,112.1,0.1095,9133.4,2.9,106.4,113.3
+aes128gcm,ch_cfg.cpu 0x3,counter_blocks_in_place,1024,104.1,0.1016,9837.8,2.8,100.5,104.7
+aes128gcm,ch_cfg.cpu 0x3,counter_blocks_shifted,1024,104.1,0.1017,9836.4,3.0,98.3,105.0
+aes128gcm,ch_cfg.cpu 0x3,compute_tag,1024,147.1,0.1437,6960.5,3.2,139.1,148.9
+aes128gcm,ch_cfg.cpu 0x3,ghash_data,1024,98.6,0.0963,10388.9,3.1,93.4,100.3
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_tail_in_place,1024,8.2,0.0080,124314.3,38.3,,
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_tail_shifted,1024,8.7,0.0085,117941.8,27.5,,
+# check,aes128gcm,ch_cfg.cpu 0x3,1024,seal_aes_gcm = key_expansion + aead_seal + key_wipe,242.9,234.0,-3.7%
+# check,aes128gcm,ch_cfg.cpu 0x3,1024,open_aes_gcm = key_expansion + aead_open + key_wipe,246.7,239.3,-3.0%
+# check,aes128gcm,ch_cfg.cpu 0x3,1024,compute_tag = ghash_data + compute_tag_fixed,147.1,140.9,-4.3%
+# check,aes128gcm,ch_cfg.cpu 0x3,1024,rec_seal = rec_seal_without_aead + aead_seal,245.8,243.3,-1.0%
+# check,aes128gcm,ch_cfg.cpu 0x3,1024,rec_open = rec_open_without_aead + aead_open,240.7,236.7,-1.7%
+aes128gcm,ch_cfg.cpu 0x3,rec_seal,16384,2433.9,0.1486,6731.5,3.2,2296.2,2469.2
+aes128gcm,ch_cfg.cpu 0x3,refill,16384,232.1,0.0142,70597.6,3.5,222.2,238.1
+aes128gcm,ch_cfg.cpu 0x3,rec_open,16384,2210.9,0.1349,7410.6,3.3,2071.7,2231.4
+aes128gcm,ch_cfg.cpu 0x3,rec_seal_without_aead,16384,249.6,0.0152,65636.2,3.2,240.7,258.3
+aes128gcm,ch_cfg.cpu 0x3,rec_open_without_aead,16384,21.4,0.0013,765250.3,3.4,20.1,21.7
+aes128gcm,ch_cfg.cpu 0x3,seal_aes_gcm,16384,2177.7,0.1329,7523.4,3.6,2083.1,2244.5
+aes128gcm,ch_cfg.cpu 0x3,open_aes_gcm,16384,2207.2,0.1347,7422.8,3.1,2076.9,2266.0
+aes128gcm,ch_cfg.cpu 0x3,aead_seal,16384,2132.7,0.1302,7682.5,3.2,2050.8,2203.0
+aes128gcm,ch_cfg.cpu 0x3,aead_open,16384,2171.9,0.1326,7543.5,3.4,2051.6,2227.9
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_in_place,16384,1578.7,0.0964,10377.9,3.5,1511.4,1626.6
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_shifted,16384,1566.2,0.0956,10460.7,3.1,1507.6,1623.7
+aes128gcm,ch_cfg.cpu 0x3,counter_blocks_in_place,16384,1591.6,0.0971,10294.3,3.1,1504.8,1606.0
+aes128gcm,ch_cfg.cpu 0x3,counter_blocks_shifted,16384,1564.5,0.0955,10472.1,3.3,1499.1,1601.1
+aes128gcm,ch_cfg.cpu 0x3,compute_tag,16384,1117.5,0.0682,14661.7,3.1,1057.9,1135.3
+aes128gcm,ch_cfg.cpu 0x3,ghash_data,16384,1067.6,0.0652,15346.8,3.1,1004.6,1071.8
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_tail_in_place,16384,8.1,0.0005,2023301.5,452.2,,
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_tail_shifted,16384,7.7,0.0005,2119138.1,489.5,,
+# check,aes128gcm,ch_cfg.cpu 0x3,16384,seal_aes_gcm = key_expansion + aead_seal + key_wipe,2177.7,2156.7,-1.0%
+# check,aes128gcm,ch_cfg.cpu 0x3,16384,open_aes_gcm = key_expansion + aead_open + key_wipe,2207.2,2196.0,-0.5%
+# check,aes128gcm,ch_cfg.cpu 0x3,16384,compute_tag = ghash_data + compute_tag_fixed,1117.5,1109.9,-0.7%
+# check,aes128gcm,ch_cfg.cpu 0x3,16384,rec_seal = rec_seal_without_aead + aead_seal,2433.9,2382.3,-2.1%
+# check,aes128gcm,ch_cfg.cpu 0x3,16384,rec_open = rec_open_without_aead + aead_open,2210.9,2193.3,-0.8%
+aes128gcm,ch_cfg.cpu 0x3,refill,65536,971.2,0.0148,67480.0,6.2,887.2,1023.7
+aes128gcm,ch_cfg.cpu 0x3,seal_aes_gcm,65536,8188.5,0.1249,8003.4,5.9,7938.1,8537.4
+aes128gcm,ch_cfg.cpu 0x3,open_aes_gcm,65536,8229.3,0.1256,7963.7,6.3,7949.3,8573.7
+aes128gcm,ch_cfg.cpu 0x3,aead_seal,65536,8137.7,0.1242,8053.4,6.1,7895.2,8438.5
+aes128gcm,ch_cfg.cpu 0x3,aead_open,65536,8173.0,0.1247,8018.6,6.5,7923.5,8553.2
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_in_place,65536,6180.8,0.0943,10603.1,6.1,5985.4,6433.9
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_shifted,65536,6161.8,0.0940,10635.9,6.4,5963.4,6385.1
+aes128gcm,ch_cfg.cpu 0x3,counter_blocks_in_place,65536,6181.8,0.0943,10601.4,6.5,5981.6,6422.2
+aes128gcm,ch_cfg.cpu 0x3,counter_blocks_shifted,65536,6135.3,0.0936,10681.9,6.4,5950.0,6354.8
+aes128gcm,ch_cfg.cpu 0x3,compute_tag,65536,4102.2,0.0626,15975.8,6.2,3977.4,4261.4
+aes128gcm,ch_cfg.cpu 0x3,ghash_data,65536,4047.2,0.0618,16192.9,6.1,3924.5,4185.7
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_tail_in_place,65536,3.9,0.0001,16794010.0,675.7,,
+aes128gcm,ch_cfg.cpu 0x3,counter_mode_tail_shifted,65536,14.3,0.0002,4575188.4,90.9,,
+# check,aes128gcm,ch_cfg.cpu 0x3,65536,seal_aes_gcm = key_expansion + aead_seal + key_wipe,8188.5,8161.7,-0.3%
+# check,aes128gcm,ch_cfg.cpu 0x3,65536,open_aes_gcm = key_expansion + aead_open + key_wipe,8229.3,8197.1,-0.4%
+# check,aes128gcm,ch_cfg.cpu 0x3,65536,compute_tag = ghash_data + compute_tag_fixed,4102.2,4089.5,-0.3%
+aes256gcm,ch_cfg.cpu 0x3,rec_seal,16,93.9,5.8678,170.4,2.9,88.4,94.6
+aes256gcm,ch_cfg.cpu 0x3,refill,16,7.2,0.4529,2207.9,2.8,6.8,7.3
+aes256gcm,ch_cfg.cpu 0x3,rec_open,16,100.1,6.2587,159.8,4.1,94.0,101.0
+aes256gcm,ch_cfg.cpu 0x3,rec_seal_without_aead,16,23.1,1.4411,693.9,4.3,21.8,23.2
+aes256gcm,ch_cfg.cpu 0x3,rec_open_without_aead,16,21.7,1.3588,736.0,3.3,20.5,22.0
+aes256gcm,ch_cfg.cpu 0x3,key_expansion,0,11.2,,,2.9,10.5,11.3
+aes256gcm,ch_cfg.cpu 0x3,key_wipe,0,14.7,,,3.4,13.9,14.9
+aes256gcm,ch_cfg.cpu 0x3,seal_aes_gcm,16,92.5,5.7805,173.0,3.6,88.1,93.9
+aes256gcm,ch_cfg.cpu 0x3,open_aes_gcm,16,99.6,6.2261,160.6,3.4,96.5,104.0
+aes256gcm,ch_cfg.cpu 0x3,aead_seal,16,67.7,4.2291,236.5,2.9,64.7,69.0
+aes256gcm,ch_cfg.cpu 0x3,aead_open,16,78.7,4.9202,203.2,3.2,74.0,79.7
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_in_place,16,28.7,1.7911,558.3,2.1,27.8,28.8
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_shifted,16,28.7,1.7911,558.3,2.7,27.2,29.2
+aes256gcm,ch_cfg.cpu 0x3,counter_blocks_in_place,16,19.9,1.2465,802.3,2.8,19.2,20.2
+aes256gcm,ch_cfg.cpu 0x3,counter_blocks_shifted,16,20.1,1.2558,796.3,2.8,19.0,20.2
+aes256gcm,ch_cfg.cpu 0x3,compute_tag,16,57.6,3.5985,277.9,1.9,55.0,59.0
+aes256gcm,ch_cfg.cpu 0x3,ghash_data,16,22.5,1.4053,711.6,4.0,21.3,22.7
+aes256gcm,ch_cfg.cpu 0x3,compute_tag_fixed,0,42.9,,,3.4,40.5,43.5
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_tail_in_place,16,8.6,0.5352,1868.3,7.4,,
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_tail_shifted,16,8.6,0.5352,1868.3,5.0,,
+# check,aes256gcm,ch_cfg.cpu 0x3,16,seal_aes_gcm = key_expansion + aead_seal + key_wipe,92.5,93.5,+1.1%
+# check,aes256gcm,ch_cfg.cpu 0x3,16,open_aes_gcm = key_expansion + aead_open + key_wipe,99.6,104.5,+4.9%
+# check,aes256gcm,ch_cfg.cpu 0x3,16,compute_tag = ghash_data + compute_tag_fixed,57.6,65.4,+13.6%
+# check,aes256gcm,ch_cfg.cpu 0x3,16,rec_seal = rec_seal_without_aead + aead_seal,93.9,90.7,-3.4%
+# check,aes256gcm,ch_cfg.cpu 0x3,16,rec_open = rec_open_without_aead + aead_open,100.1,100.5,+0.3%
+aes256gcm,ch_cfg.cpu 0x3,rec_seal,1024,274.9,0.2685,3724.7,2.9,259.7,277.6
+aes256gcm,ch_cfg.cpu 0x3,refill,1024,16.1,0.0158,63473.7,2.9,15.3,16.2
+aes256gcm,ch_cfg.cpu 0x3,rec_open,1024,270.4,0.2640,3787.5,3.2,256.3,272.6
+aes256gcm,ch_cfg.cpu 0x3,rec_seal_without_aead,1024,33.9,0.0331,30168.1,3.1,32.1,34.0
+aes256gcm,ch_cfg.cpu 0x3,rec_open_without_aead,1024,21.7,0.0212,47100.8,2.9,21.0,21.8
+aes256gcm,ch_cfg.cpu 0x3,seal_aes_gcm,1024,268.2,0.2619,3818.5,3.2,259.4,269.4
+aes256gcm,ch_cfg.cpu 0x3,open_aes_gcm,1024,274.5,0.2680,3730.7,3.2,258.4,276.6
+aes256gcm,ch_cfg.cpu 0x3,aead_seal,1024,238.7,0.2331,4289.8,3.1,224.9,239.6
+aes256gcm,ch_cfg.cpu 0x3,aead_open,1024,247.7,0.2418,4134.8,3.0,232.9,249.4
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_in_place,1024,140.0,0.1367,7313.8,3.1,132.2,141.1
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_shifted,1024,140.0,0.1367,7314.3,3.1,131.8,140.2
+aes256gcm,ch_cfg.cpu 0x3,counter_blocks_in_place,1024,129.1,0.1261,7930.3,3.1,124.5,129.8
+aes256gcm,ch_cfg.cpu 0x3,counter_blocks_shifted,1024,129.2,0.1261,7927.2,3.1,125.2,130.0
+aes256gcm,ch_cfg.cpu 0x3,compute_tag,1024,155.4,0.1518,6589.4,3.5,149.3,157.7
+aes256gcm,ch_cfg.cpu 0x3,ghash_data,1024,97.0,0.0947,10562.0,3.0,94.4,100.0
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_tail_in_place,1024,10.6,0.0103,96745.5,6.3,,
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_tail_shifted,1024,10.8,0.0106,94651.8,6.2,,
+# check,aes256gcm,ch_cfg.cpu 0x3,1024,seal_aes_gcm = key_expansion + aead_seal + key_wipe,268.2,264.5,-1.4%
+# check,aes256gcm,ch_cfg.cpu 0x3,1024,open_aes_gcm = key_expansion + aead_open + key_wipe,274.5,273.5,-0.4%
+# check,aes256gcm,ch_cfg.cpu 0x3,1024,compute_tag = ghash_data + compute_tag_fixed,155.4,139.9,-10.0%
+# check,aes256gcm,ch_cfg.cpu 0x3,1024,rec_seal = rec_seal_without_aead + aead_seal,274.9,272.6,-0.8%
+# check,aes256gcm,ch_cfg.cpu 0x3,1024,rec_open = rec_open_without_aead + aead_open,270.4,269.4,-0.4%
+aes256gcm,ch_cfg.cpu 0x3,rec_seal,16384,2768.2,0.1690,5918.6,3.1,2670.9,2855.0
+aes256gcm,ch_cfg.cpu 0x3,refill,16384,233.4,0.0142,70205.2,2.9,222.1,238.2
+aes256gcm,ch_cfg.cpu 0x3,rec_open,16384,2505.5,0.1529,6539.3,3.4,2417.2,2597.1
+aes256gcm,ch_cfg.cpu 0x3,rec_seal_without_aead,16384,249.2,0.0152,65742.0,3.2,240.2,257.6
+aes256gcm,ch_cfg.cpu 0x3,rec_open_without_aead,16384,21.1,0.0013,776714.0,3.2,20.5,21.8
+aes256gcm,ch_cfg.cpu 0x3,seal_aes_gcm,16384,2529.1,0.1544,6478.1,4.2,2452.1,2608.9
+aes256gcm,ch_cfg.cpu 0x3,open_aes_gcm,16384,2498.1,0.1525,6558.5,5.5,2410.8,2582.5
+aes256gcm,ch_cfg.cpu 0x3,aead_seal,16384,2507.0,0.1530,6535.3,5.3,2425.6,2589.1
+aes256gcm,ch_cfg.cpu 0x3,aead_open,16384,2475.8,0.1511,6617.7,3.4,2388.3,2554.0
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_in_place,16384,1956.3,0.1194,8375.0,3.2,1895.5,2020.9
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_shifted,16384,1952.1,0.1191,8393.1,3.1,1889.7,2012.3
+aes256gcm,ch_cfg.cpu 0x3,counter_blocks_in_place,16384,1981.2,0.1209,8269.9,2.9,1891.4,2008.9
+aes256gcm,ch_cfg.cpu 0x3,counter_blocks_shifted,16384,1995.0,0.1218,8212.7,3.1,1886.6,1995.4
+aes256gcm,ch_cfg.cpu 0x3,compute_tag,16384,1125.7,0.0687,14554.1,2.9,1062.0,1130.1
+aes256gcm,ch_cfg.cpu 0x3,ghash_data,16384,1067.5,0.0652,15347.9,3.0,1004.5,1068.3
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_tail_in_place,16384,7.0,0.0004,2327582.7,878.6,,
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_tail_shifted,16384,12.9,0.0008,1274283.5,509.5,,
+# check,aes256gcm,ch_cfg.cpu 0x3,16384,seal_aes_gcm = key_expansion + aead_seal + key_wipe,2529.1,2532.8,+0.1%
+# check,aes256gcm,ch_cfg.cpu 0x3,16384,open_aes_gcm = key_expansion + aead_open + key_wipe,2498.1,2501.6,+0.1%
+# check,aes256gcm,ch_cfg.cpu 0x3,16384,compute_tag = ghash_data + compute_tag_fixed,1125.7,1110.4,-1.4%
+# check,aes256gcm,ch_cfg.cpu 0x3,16384,rec_seal = rec_seal_without_aead + aead_seal,2768.2,2756.2,-0.4%
+# check,aes256gcm,ch_cfg.cpu 0x3,16384,rec_open = rec_open_without_aead + aead_open,2505.5,2496.9,-0.3%
+aes256gcm,ch_cfg.cpu 0x3,refill,65536,969.2,0.0148,67621.7,4.8,918.9,1020.8
+aes256gcm,ch_cfg.cpu 0x3,seal_aes_gcm,65536,10021.5,0.1529,6539.6,6.1,9425.8,10051.4
+aes256gcm,ch_cfg.cpu 0x3,open_aes_gcm,65536,9933.0,0.1516,6597.8,6.5,9294.9,10031.8
+aes256gcm,ch_cfg.cpu 0x3,aead_seal,65536,9989.6,0.1524,6560.4,6.0,9404.9,10094.1
+aes256gcm,ch_cfg.cpu 0x3,aead_open,65536,9900.4,0.1511,6619.5,6.8,9262.2,9972.9
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_in_place,65536,7986.0,0.1219,8206.4,5.7,7512.0,8066.7
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_shifted,65536,7966.0,0.1216,8227.0,6.1,7493.0,8012.9
+aes256gcm,ch_cfg.cpu 0x3,counter_blocks_in_place,65536,7983.9,0.1218,8208.5,5.9,7510.6,8031.6
+aes256gcm,ch_cfg.cpu 0x3,counter_blocks_shifted,65536,7945.5,0.1212,8248.2,5.9,7473.5,7985.4
+aes256gcm,ch_cfg.cpu 0x3,compute_tag,65536,4233.1,0.0646,15481.9,5.6,3981.4,4243.0
+aes256gcm,ch_cfg.cpu 0x3,ghash_data,65536,4171.7,0.0637,15709.6,5.9,3925.1,4191.7
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_tail_in_place,65536,2.6,0.0000,25153247.4,1267.9,,
+aes256gcm,ch_cfg.cpu 0x3,counter_mode_tail_shifted,65536,22.5,0.0003,2917776.7,108.0,,
+# check,aes256gcm,ch_cfg.cpu 0x3,65536,seal_aes_gcm = key_expansion + aead_seal + key_wipe,10021.5,10015.4,-0.1%
+# check,aes256gcm,ch_cfg.cpu 0x3,65536,open_aes_gcm = key_expansion + aead_open + key_wipe,9933.0,9926.2,-0.1%
+# check,aes256gcm,ch_cfg.cpu 0x3,65536,compute_tag = ghash_data + compute_tag_fixed,4233.1,4214.6,-0.4%
+chacha20poly1305,ch_cfg.cpu 0x3,rec_seal,16,528.4,33.0264,30.3,3.1,512.1,532.2
+chacha20poly1305,ch_cfg.cpu 0x3,refill,16,7.2,0.4517,2213.6,3.1,7.0,7.3
+chacha20poly1305,ch_cfg.cpu 0x3,rec_open,16,529.3,33.0819,30.2,3.1,498.1,531.7
+chacha20poly1305,ch_cfg.cpu 0x3,rec_seal_without_aead,16,7.9,0.4941,2023.9,3.0,7.7,8.0
+chacha20poly1305,ch_cfg.cpu 0x3,rec_open_without_aead,16,6.4,0.4014,2491.0,2.8,6.2,6.4
+chacha20poly1305,ch_cfg.cpu 0x3,aead_seal,16,514.1,32.1287,31.1,2.6,498.4,514.7
+chacha20poly1305,ch_cfg.cpu 0x3,aead_open,16,521.0,32.5606,30.7,2.9,505.0,522.8
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_xor_in_place,16,245.4,15.3360,65.2,2.8,236.1,246.4
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_xor_shifted,16,245.4,15.3360,65.2,3.0,236.8,246.0
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_blocks,16,255.7,15.9804,62.6,2.8,242.0,255.9
+chacha20poly1305,ch_cfg.cpu 0x3,mac,16,269.4,16.8394,59.4,2.4,255.9,273.8
+chacha20poly1305,ch_cfg.cpu 0x3,poly1305_data,16,31.3,1.9537,511.9,3.6,30.3,32.9
+chacha20poly1305,ch_cfg.cpu 0x3,mac_fixed,0,195.8,,,3.1,189.6,196.7
+chacha20poly1305,ch_cfg.cpu 0x3,xor_rest_in_place,16,-10.3,-0.6450,-1550.4,-4.5,,
+chacha20poly1305,ch_cfg.cpu 0x3,xor_rest_shifted,16,-10.4,-0.6479,-1543.5,-3.5,,
+chacha20poly1305,ch_cfg.cpu 0x3,aead_seal_data,16,318.2,19.8870,50.3,2.7,,
+chacha20poly1305,ch_cfg.cpu 0x3,aead_open_data,16,325.2,20.3247,49.2,3.2,,
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16,aead_seal = chacha20_xor_in_place + poly1305_data + mac_fixed,514.1,472.4,-8.1%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16,aead_open = chacha20_xor_shifted + poly1305_data + mac_fixed,521.0,472.4,-9.3%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16,mac = poly1305_data + mac_fixed,269.4,227.0,-15.7%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16,rec_seal = rec_seal_without_aead + aead_seal,528.4,522.0,-1.2%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16,rec_open = rec_open_without_aead + aead_open,529.3,527.4,-0.4%
+chacha20poly1305,ch_cfg.cpu 0x3,rec_seal,1024,3037.4,2.9662,337.1,2.3,2906.9,3126.5
+chacha20poly1305,ch_cfg.cpu 0x3,refill,1024,15.8,0.0154,64792.5,2.9,15.2,16.2
+chacha20poly1305,ch_cfg.cpu 0x3,rec_open,1024,3075.3,3.0033,333.0,3.1,2894.8,3087.6
+chacha20poly1305,ch_cfg.cpu 0x3,rec_seal_without_aead,1024,19.2,0.0188,53217.0,2.8,18.2,19.3
+chacha20poly1305,ch_cfg.cpu 0x3,rec_open_without_aead,1024,6.4,0.0063,159427.1,3.1,6.1,6.5
+chacha20poly1305,ch_cfg.cpu 0x3,aead_seal,1024,2983.2,2.9133,343.3,3.1,2876.6,3082.2
+chacha20poly1305,ch_cfg.cpu 0x3,aead_open,1024,2993.1,2.9229,342.1,3.1,2881.6,3086.3
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_xor_in_place,1024,753.0,0.7353,1359.9,3.1,709.3,755.2
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_xor_shifted,1024,753.0,0.7354,1359.9,3.1,708.4,757.7
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_blocks,1024,731.3,0.7142,1400.2,3.1,688.0,736.2
+chacha20poly1305,ch_cfg.cpu 0x3,mac,1024,2303.5,2.2495,444.5,3.1,2172.5,2344.9
+chacha20poly1305,ch_cfg.cpu 0x3,poly1305_data,1024,2005.3,1.9583,510.6,3.2,1934.8,2078.3
+chacha20poly1305,ch_cfg.cpu 0x3,xor_rest_in_place,1024,21.5,0.0210,47572.8,4.6,,
+chacha20poly1305,ch_cfg.cpu 0x3,xor_rest_shifted,1024,21.5,0.0210,47662.5,25.2,,
+chacha20poly1305,ch_cfg.cpu 0x3,aead_seal_data,1024,2787.5,2.7221,367.4,3.1,,
+chacha20poly1305,ch_cfg.cpu 0x3,aead_open_data,1024,2797.3,2.7317,366.1,3.1,,
+# check,chacha20poly1305,ch_cfg.cpu 0x3,1024,aead_seal = chacha20_xor_in_place + poly1305_data + mac_fixed,2983.2,2954.0,-1.0%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,1024,aead_open = chacha20_xor_shifted + poly1305_data + mac_fixed,2993.1,2954.1,-1.3%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,1024,mac = poly1305_data + mac_fixed,2303.5,2201.1,-4.4%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,1024,rec_seal = rec_seal_without_aead + aead_seal,3037.4,3002.5,-1.2%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,1024,rec_open = rec_open_without_aead + aead_open,3075.3,2999.5,-2.5%
+chacha20poly1305,ch_cfg.cpu 0x3,rec_seal,16384,40752.6,2.4873,402.0,5.8,39424.5,41998.7
+chacha20poly1305,ch_cfg.cpu 0x3,refill,16384,229.2,0.0140,71479.5,6.0,222.1,236.1
+chacha20poly1305,ch_cfg.cpu 0x3,rec_open,16384,40422.2,2.4672,405.3,6.1,39179.3,41691.0
+chacha20poly1305,ch_cfg.cpu 0x3,rec_seal_without_aead,16384,239.8,0.0146,68312.9,5.5,232.9,247.9
+chacha20poly1305,ch_cfg.cpu 0x3,rec_open_without_aead,16384,6.2,0.0004,2627627.4,8.3,6.0,6.6
+chacha20poly1305,ch_cfg.cpu 0x3,aead_seal,16384,40393.2,2.4654,405.6,5.9,39186.2,41691.4
+chacha20poly1305,ch_cfg.cpu 0x3,aead_open,16384,40400.0,2.4658,405.5,5.9,39186.5,41705.3
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_xor_in_place,16384,8145.8,0.4972,2011.3,6.1,7904.0,8404.6
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_xor_shifted,16384,8144.5,0.4971,2011.7,5.7,7903.6,8403.6
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_blocks,16384,7627.6,0.4656,2148.0,6.1,7400.7,7891.4
+chacha20poly1305,ch_cfg.cpu 0x3,mac,16384,32217.4,1.9664,508.5,6.1,31263.0,33255.2
+chacha20poly1305,ch_cfg.cpu 0x3,poly1305_data,16384,31895.8,1.9468,513.7,6.1,30958.3,32979.2
+chacha20poly1305,ch_cfg.cpu 0x3,xor_rest_in_place,16384,519.2,0.0317,31555.6,47.7,,
+chacha20poly1305,ch_cfg.cpu 0x3,xor_rest_shifted,16384,517.9,0.0316,31635.1,41.1,,
+chacha20poly1305,ch_cfg.cpu 0x3,aead_seal_data,16384,40203.3,2.4538,407.5,5.9,,
+chacha20poly1305,ch_cfg.cpu 0x3,aead_open_data,16384,40208.9,2.4542,407.5,5.9,,
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16384,aead_seal = chacha20_xor_in_place + poly1305_data + mac_fixed,40393.2,40237.5,-0.4%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16384,aead_open = chacha20_xor_shifted + poly1305_data + mac_fixed,40400.0,40236.2,-0.4%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16384,mac = poly1305_data + mac_fixed,32217.4,32091.6,-0.4%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16384,rec_seal = rec_seal_without_aead + aead_seal,40752.6,40633.1,-0.3%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,16384,rec_open = rec_open_without_aead + aead_open,40422.2,40406.3,-0.0%
+chacha20poly1305,ch_cfg.cpu 0x3,refill,65536,963.5,0.0147,68015.7,9.4,911.5,1032.4
+chacha20poly1305,ch_cfg.cpu 0x3,aead_seal,65536,160567.6,2.4501,408.2,6.0,155286.4,165401.1
+chacha20poly1305,ch_cfg.cpu 0x3,aead_open,65536,160260.5,2.4454,408.9,6.0,155470.0,165457.9
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_xor_in_place,65536,31971.3,0.4878,2049.8,6.1,30920.6,32878.9
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_xor_shifted,65536,31864.6,0.4862,2056.7,5.7,30919.3,32898.4
+chacha20poly1305,ch_cfg.cpu 0x3,chacha20_blocks,65536,29819.7,0.4550,2197.7,6.1,28878.2,30749.3
+chacha20poly1305,ch_cfg.cpu 0x3,mac,65536,128260.5,1.9571,511.0,6.2,124364.5,132390.6
+chacha20poly1305,ch_cfg.cpu 0x3,poly1305_data,65536,127880.1,1.9513,512.5,6.0,124125.0,132088.5
+chacha20poly1305,ch_cfg.cpu 0x3,xor_rest_in_place,65536,2151.7,0.0328,30458.0,6.3,,
+chacha20poly1305,ch_cfg.cpu 0x3,xor_rest_shifted,65536,2163.4,0.0330,30293.0,5.9,,
+chacha20poly1305,ch_cfg.cpu 0x3,aead_seal_data,65536,160377.7,2.4472,408.6,6.0,,
+chacha20poly1305,ch_cfg.cpu 0x3,aead_open_data,65536,160069.3,2.4425,409.4,6.0,,
+# check,chacha20poly1305,ch_cfg.cpu 0x3,65536,aead_seal = chacha20_xor_in_place + poly1305_data + mac_fixed,160567.6,160047.2,-0.3%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,65536,aead_open = chacha20_xor_shifted + poly1305_data + mac_fixed,160260.5,159940.5,-0.2%
+# check,chacha20poly1305,ch_cfg.cpu 0x3,65536,mac = poly1305_data + mac_fixed,128260.5,128075.9,-0.1%
+chacha20poly1305,ch_cfg.cpu 0x7,rec_seal,16,436.0,27.2522,36.7,3.7,421.9,453.4
+chacha20poly1305,ch_cfg.cpu 0x7,refill,16,7.0,0.4398,2273.7,3.2,6.8,7.3
+chacha20poly1305,ch_cfg.cpu 0x7,rec_open,16,439.3,27.4539,36.4,3.7,425.6,454.5
+chacha20poly1305,ch_cfg.cpu 0x7,rec_seal_without_aead,16,7.7,0.4799,2083.6,3.3,7.4,8.0
+chacha20poly1305,ch_cfg.cpu 0x7,rec_open_without_aead,16,6.4,0.4014,2491.0,3.3,6.0,6.5
+chacha20poly1305,ch_cfg.cpu 0x7,aead_seal,16,426.7,26.6685,37.5,3.4,412.4,441.7
+chacha20poly1305,ch_cfg.cpu 0x7,aead_open,16,432.3,27.0179,37.0,4.7,417.7,449.2
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_xor_in_place,16,239.4,14.9597,66.8,4.3,233.8,247.5
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_xor_shifted,16,240.1,15.0045,66.6,2.9,237.8,246.9
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_blocks,16,255.6,15.9772,62.6,3.1,247.8,256.7
+chacha20poly1305,ch_cfg.cpu 0x7,mac,16,190.8,11.9244,83.9,2.9,187.8,194.8
+chacha20poly1305,ch_cfg.cpu 0x7,poly1305_data,16,11.2,0.6984,1431.9,3.2,10.8,11.6
+chacha20poly1305,ch_cfg.cpu 0x7,mac_fixed,0,155.4,,,3.3,150.9,160.6
+chacha20poly1305,ch_cfg.cpu 0x7,xor_rest_in_place,16,-9.8,-0.6107,-1637.5,-104.0,,
+chacha20poly1305,ch_cfg.cpu 0x7,xor_rest_shifted,16,-10.2,-0.6383,-1566.6,-61.1,,
+chacha20poly1305,ch_cfg.cpu 0x7,aead_seal_data,16,271.6,16.9757,58.9,7.0,,
+chacha20poly1305,ch_cfg.cpu 0x7,aead_open_data,16,277.2,17.3251,57.7,7.4,,
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16,aead_seal = chacha20_xor_in_place + poly1305_data + mac_fixed,426.7,406.0,-4.9%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16,aead_open = chacha20_xor_shifted + poly1305_data + mac_fixed,432.3,406.7,-5.9%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16,mac = poly1305_data + mac_fixed,190.8,166.6,-12.7%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16,rec_seal = rec_seal_without_aead + aead_seal,436.0,434.4,-0.4%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16,rec_open = rec_open_without_aead + aead_open,439.3,438.7,-0.1%
+chacha20poly1305,ch_cfg.cpu 0x7,rec_seal,1024,1167.2,1.1398,877.3,3.0,1099.3,1169.5
+chacha20poly1305,ch_cfg.cpu 0x7,refill,1024,16.1,0.0157,63673.2,3.6,15.1,16.2
+chacha20poly1305,ch_cfg.cpu 0x7,rec_open,1024,1158.4,1.1312,884.0,3.1,1090.4,1169.4
+chacha20poly1305,ch_cfg.cpu 0x7,rec_seal_without_aead,1024,18.9,0.0184,54286.1,3.1,18.1,19.3
+chacha20poly1305,ch_cfg.cpu 0x7,rec_open_without_aead,1024,6.4,0.0063,159427.1,2.8,6.1,6.4
+chacha20poly1305,ch_cfg.cpu 0x7,aead_seal,1024,1141.8,1.1151,896.8,3.1,1074.3,1146.9
+chacha20poly1305,ch_cfg.cpu 0x7,aead_open,1024,1146.8,1.1200,892.9,3.0,1086.2,1150.5
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_xor_in_place,1024,752.9,0.7352,1360.1,3.4,729.7,758.0
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_xor_shifted,1024,741.2,0.7238,1381.6,3.4,717.0,761.5
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_blocks,1024,725.6,0.7086,1411.2,3.1,708.8,736.4
+chacha20poly1305,ch_cfg.cpu 0x7,mac,1024,383.8,0.3748,2668.2,3.0,373.1,390.3
+chacha20poly1305,ch_cfg.cpu 0x7,poly1305_data,1024,207.7,0.2029,4929.0,2.8,196.4,208.5
+chacha20poly1305,ch_cfg.cpu 0x7,xor_rest_in_place,1024,22.3,0.0218,45881.5,52.7,,
+chacha20poly1305,ch_cfg.cpu 0x7,xor_rest_shifted,1024,21.7,0.0212,47083.6,61.4,,
+chacha20poly1305,ch_cfg.cpu 0x7,aead_seal_data,1024,982.0,0.9590,1042.8,3.6,,
+chacha20poly1305,ch_cfg.cpu 0x7,aead_open_data,1024,986.7,0.9635,1037.8,3.5,,
+# check,chacha20poly1305,ch_cfg.cpu 0x7,1024,aead_seal = chacha20_xor_in_place + poly1305_data + mac_fixed,1141.8,1116.1,-2.3%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,1024,aead_open = chacha20_xor_shifted + poly1305_data + mac_fixed,1146.8,1104.4,-3.7%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,1024,mac = poly1305_data + mac_fixed,383.8,363.2,-5.4%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,1024,rec_seal = rec_seal_without_aead + aead_seal,1167.2,1160.7,-0.6%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,1024,rec_open = rec_open_without_aead + aead_open,1158.4,1153.3,-0.4%
+chacha20poly1305,ch_cfg.cpu 0x7,rec_seal,16384,11249.7,0.6866,1456.4,2.9,10896.2,11613.9
+chacha20poly1305,ch_cfg.cpu 0x7,refill,16384,230.1,0.0140,71193.6,3.1,222.1,237.7
+chacha20poly1305,ch_cfg.cpu 0x7,rec_open,16384,10958.7,0.6689,1495.1,3.2,10645.4,11355.1
+chacha20poly1305,ch_cfg.cpu 0x7,rec_seal_without_aead,16384,246.8,0.0151,66397.8,3.1,232.7,249.1
+chacha20poly1305,ch_cfg.cpu 0x7,rec_open_without_aead,16384,6.4,0.0004,2558305.3,5.2,6.1,6.6
+chacha20poly1305,ch_cfg.cpu 0x7,aead_seal,16384,11232.4,0.6856,1458.6,2.8,10615.2,11297.2
+chacha20poly1305,ch_cfg.cpu 0x7,aead_open,16384,11247.7,0.6865,1456.7,3.2,10651.0,11312.4
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_xor_in_place,16384,8403.0,0.5129,1949.8,3.1,7917.6,8446.9
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_xor_shifted,16384,8186.2,0.4996,2001.4,3.0,7937.8,8481.8
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_blocks,16384,7662.1,0.4677,2138.3,2.9,7418.0,7909.0
+chacha20poly1305,ch_cfg.cpu 0x7,mac,16384,2783.3,0.1699,5886.6,3.1,2695.6,2866.5
+chacha20poly1305,ch_cfg.cpu 0x7,poly1305_data,16384,2609.4,0.1593,6278.9,3.1,2531.9,2685.7
+chacha20poly1305,ch_cfg.cpu 0x7,xor_rest_in_place,16384,534.2,0.0326,30671.1,51.2,,
+chacha20poly1305,ch_cfg.cpu 0x7,xor_rest_shifted,16384,526.9,0.0322,31097.9,3.6,,
+chacha20poly1305,ch_cfg.cpu 0x7,aead_seal_data,16384,11077.3,0.6761,1479.1,2.8,,
+chacha20poly1305,ch_cfg.cpu 0x7,aead_open_data,16384,11092.5,0.6770,1477.0,3.2,,
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16384,aead_seal = chacha20_xor_in_place + poly1305_data + mac_fixed,11232.4,11167.8,-0.6%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16384,aead_open = chacha20_xor_shifted + poly1305_data + mac_fixed,11247.7,10951.0,-2.6%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16384,mac = poly1305_data + mac_fixed,2783.3,2764.8,-0.7%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16384,rec_seal = rec_seal_without_aead + aead_seal,11249.7,11479.2,+2.0%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,16384,rec_open = rec_open_without_aead + aead_open,10958.7,11254.1,+2.7%
+chacha20poly1305,ch_cfg.cpu 0x7,refill,65536,982.9,0.0150,66678.2,5.0,924.0,1041.3
+chacha20poly1305,ch_cfg.cpu 0x7,aead_seal,65536,43649.8,0.6660,1501.4,3.1,41171.9,43875.0
+chacha20poly1305,ch_cfg.cpu 0x7,aead_open,65536,43687.7,0.6666,1500.1,2.9,41738.5,44076.2
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_xor_in_place,65536,32872.4,0.5016,1993.6,2.9,31862.0,33085.9
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_xor_shifted,65536,32867.2,0.5015,1994.0,3.1,31852.9,33010.4
+chacha20poly1305,ch_cfg.cpu 0x7,chacha20_blocks,65536,30701.8,0.4685,2134.6,3.1,29224.6,30925.8
+chacha20poly1305,ch_cfg.cpu 0x7,mac,65536,10774.4,0.1644,6082.6,3.1,10197.6,10896.5
+chacha20poly1305,ch_cfg.cpu 0x7,poly1305_data,65536,10589.5,0.1616,6188.8,2.9,10087.2,10631.2
+chacha20poly1305,ch_cfg.cpu 0x7,xor_rest_in_place,65536,2169.2,0.0331,30211.4,1.0,,
+chacha20poly1305,ch_cfg.cpu 0x7,xor_rest_shifted,65536,2167.3,0.0331,30238.4,3.2,,
+chacha20poly1305,ch_cfg.cpu 0x7,aead_seal_data,65536,43493.7,0.6637,1506.8,3.1,,
+chacha20poly1305,ch_cfg.cpu 0x7,aead_open_data,65536,43532.6,0.6643,1505.4,2.9,,
+# check,chacha20poly1305,ch_cfg.cpu 0x7,65536,aead_seal = chacha20_xor_in_place + poly1305_data + mac_fixed,43649.8,43617.3,-0.1%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,65536,aead_open = chacha20_xor_shifted + poly1305_data + mac_fixed,43687.7,43612.2,-0.2%
+# check,chacha20poly1305,ch_cfg.cpu 0x7,65536,mac = poly1305_data + mac_fixed,10774.4,10745.0,-0.3%
+aes128gcm,ch_cfg.cpu 0x83,rec_seal,16,90.7,5.6682,176.4,2.6,85.8,91.5
+aes128gcm,ch_cfg.cpu 0x83,refill,16,7.2,0.4525,2209.9,3.1,6.8,7.3
+aes128gcm,ch_cfg.cpu 0x83,rec_open,16,97.5,6.0946,164.1,2.5,92.2,99.0
+aes128gcm,ch_cfg.cpu 0x83,rec_seal_without_aead,16,23.4,1.4617,684.2,3.1,22.0,23.5
+aes128gcm,ch_cfg.cpu 0x83,rec_open_without_aead,16,21.3,1.3320,750.8,2.8,20.1,21.5
+aes128gcm,ch_cfg.cpu 0x83,key_expansion,0,9.6,,,3.2,9.3,10.0
+aes128gcm,ch_cfg.cpu 0x83,key_wipe,0,14.6,,,2.9,13.9,14.9
+aes128gcm,ch_cfg.cpu 0x83,seal_aes_gcm,16,90.5,5.6559,176.8,3.1,85.3,91.6
+aes128gcm,ch_cfg.cpu 0x83,open_aes_gcm,16,100.0,6.2516,160.0,1.8,94.6,103.2
+aes128gcm,ch_cfg.cpu 0x83,aead_seal,16,65.1,4.0668,245.9,3.1,61.4,65.8
+aes128gcm,ch_cfg.cpu 0x83,aead_open,16,75.1,4.6953,213.0,2.9,71.7,77.1
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_in_place,16,25.7,1.6059,622.7,2.8,24.3,25.8
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_shifted,16,25.7,1.6057,622.8,3.1,24.2,25.8
+aes128gcm,ch_cfg.cpu 0x83,counter_blocks_in_place,16,17.1,1.0705,934.1,3.1,16.1,17.3
+aes128gcm,ch_cfg.cpu 0x83,counter_blocks_shifted,16,17.1,1.0705,934.1,2.7,16.1,17.2
+aes128gcm,ch_cfg.cpu 0x83,compute_tag,16,56.3,3.5171,284.3,2.8,53.1,56.6
+aes128gcm,ch_cfg.cpu 0x83,ghash_data,16,21.8,1.3634,733.5,2.1,20.7,22.0
+aes128gcm,ch_cfg.cpu 0x83,compute_tag_fixed,0,43.5,,,2.7,41.9,43.7
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_tail_in_place,16,8.6,0.5354,1867.9,8.3,,
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_tail_shifted,16,8.6,0.5352,1868.4,3.7,,
+# check,aes128gcm,ch_cfg.cpu 0x83,16,seal_aes_gcm = key_expansion + aead_seal + key_wipe,90.5,89.3,-1.3%
+# check,aes128gcm,ch_cfg.cpu 0x83,16,open_aes_gcm = key_expansion + aead_open + key_wipe,100.0,99.4,-0.7%
+# check,aes128gcm,ch_cfg.cpu 0x83,16,compute_tag = ghash_data + compute_tag_fixed,56.3,65.3,+16.0%
+# check,aes128gcm,ch_cfg.cpu 0x83,16,rec_seal = rec_seal_without_aead + aead_seal,90.7,88.5,-2.5%
+# check,aes128gcm,ch_cfg.cpu 0x83,16,rec_open = rec_open_without_aead + aead_open,97.5,96.4,-1.1%
+aes128gcm,ch_cfg.cpu 0x83,rec_seal,1024,238.1,0.2325,4301.5,2.1,224.3,240.6
+aes128gcm,ch_cfg.cpu 0x83,refill,1024,16.2,0.0158,63375.0,3.9,15.2,16.3
+aes128gcm,ch_cfg.cpu 0x83,rec_open,1024,233.1,0.2277,4392.1,3.5,218.5,235.6
+aes128gcm,ch_cfg.cpu 0x83,rec_seal_without_aead,1024,33.4,0.0326,30697.1,1.3,31.4,33.6
+aes128gcm,ch_cfg.cpu 0x83,rec_open_without_aead,1024,21.4,0.0209,47823.9,2.2,20.2,21.5
+aes128gcm,ch_cfg.cpu 0x83,seal_aes_gcm,1024,236.2,0.2307,4335.3,2.4,227.7,238.0
+aes128gcm,ch_cfg.cpu 0x83,open_aes_gcm,1024,238.3,0.2327,4297.1,2.6,230.9,241.6
+aes128gcm,ch_cfg.cpu 0x83,aead_seal,1024,202.3,0.1975,5063.0,1.8,196.0,204.4
+aes128gcm,ch_cfg.cpu 0x83,aead_open,1024,210.3,0.2054,4869.7,2.1,203.2,212.4
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_in_place,1024,112.7,0.1100,9089.9,0.0,109.2,113.8
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_shifted,1024,113.0,0.1104,9062.0,0.3,108.4,113.8
+aes128gcm,ch_cfg.cpu 0x83,counter_blocks_in_place,1024,104.1,0.1016,9837.8,0.0,100.9,104.9
+aes128gcm,ch_cfg.cpu 0x83,counter_blocks_shifted,1024,104.1,0.1016,9838.1,0.4,98.3,104.9
+aes128gcm,ch_cfg.cpu 0x83,compute_tag,1024,142.2,0.1389,7199.2,2.2,135.0,145.2
+aes128gcm,ch_cfg.cpu 0x83,ghash_data,1024,98.6,0.0963,10381.9,2.7,92.8,99.6
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_tail_in_place,1024,8.6,0.0084,119517.1,0.3,,
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_tail_shifted,1024,9.2,0.0090,111138.3,3.8,,
+# check,aes128gcm,ch_cfg.cpu 0x83,1024,seal_aes_gcm = key_expansion + aead_seal + key_wipe,236.2,226.5,-4.1%
+# check,aes128gcm,ch_cfg.cpu 0x83,1024,open_aes_gcm = key_expansion + aead_open + key_wipe,238.3,234.5,-1.6%
+# check,aes128gcm,ch_cfg.cpu 0x83,1024,compute_tag = ghash_data + compute_tag_fixed,142.2,142.1,-0.1%
+# check,aes128gcm,ch_cfg.cpu 0x83,1024,rec_seal = rec_seal_without_aead + aead_seal,238.1,235.6,-1.0%
+# check,aes128gcm,ch_cfg.cpu 0x83,1024,rec_open = rec_open_without_aead + aead_open,233.1,231.7,-0.6%
+aes128gcm,ch_cfg.cpu 0x83,rec_seal,16384,2309.7,0.1410,7093.5,6.1,2171.3,2333.4
+aes128gcm,ch_cfg.cpu 0x83,refill,16384,236.1,0.0144,69391.6,6.0,222.1,239.5
+aes128gcm,ch_cfg.cpu 0x83,rec_open,16384,2028.4,0.1238,8077.2,5.6,1931.5,2084.8
+aes128gcm,ch_cfg.cpu 0x83,rec_seal_without_aead,16384,252.3,0.0154,64944.1,2.4,240.2,257.9
+aes128gcm,ch_cfg.cpu 0x83,rec_open_without_aead,16384,21.4,0.0013,765250.3,2.9,20.1,21.6
+aes128gcm,ch_cfg.cpu 0x83,seal_aes_gcm,16384,2074.7,0.1266,7897.0,6.0,1953.9,2116.6
+aes128gcm,ch_cfg.cpu 0x83,open_aes_gcm,16384,2066.0,0.1261,7930.2,6.0,1932.1,2082.6
+aes128gcm,ch_cfg.cpu 0x83,aead_seal,16384,2045.7,0.1249,8008.9,5.5,1924.2,2070.6
+aes128gcm,ch_cfg.cpu 0x83,aead_open,16384,2004.7,0.1224,8172.6,6.0,1903.1,2053.6
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_in_place,16384,1570.0,0.0958,10435.5,5.8,1511.1,1619.9
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_shifted,16384,1551.7,0.0947,10558.9,6.0,1505.6,1613.1
+aes128gcm,ch_cfg.cpu 0x83,counter_blocks_in_place,16384,1598.8,0.0976,10247.7,5.6,1503.8,1613.6
+aes128gcm,ch_cfg.cpu 0x83,counter_blocks_shifted,16384,1590.3,0.0971,10302.8,5.6,1495.8,1616.3
+aes128gcm,ch_cfg.cpu 0x83,compute_tag,16384,1115.4,0.0681,14689.5,5.3,1050.4,1141.0
+aes128gcm,ch_cfg.cpu 0x83,ghash_data,16384,1067.3,0.0651,15351.5,5.8,1004.2,1074.1
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_tail_in_place,16384,7.8,0.0005,2097414.2,1186.6,,
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_tail_shifted,16384,7.1,0.0004,2313779.6,928.1,,
+# check,aes128gcm,ch_cfg.cpu 0x83,16384,seal_aes_gcm = key_expansion + aead_seal + key_wipe,2074.7,2070.0,-0.2%
+# check,aes128gcm,ch_cfg.cpu 0x83,16384,open_aes_gcm = key_expansion + aead_open + key_wipe,2066.0,2029.0,-1.8%
+# check,aes128gcm,ch_cfg.cpu 0x83,16384,compute_tag = ghash_data + compute_tag_fixed,1115.4,1110.7,-0.4%
+# check,aes128gcm,ch_cfg.cpu 0x83,16384,rec_seal = rec_seal_without_aead + aead_seal,2309.7,2298.0,-0.5%
+# check,aes128gcm,ch_cfg.cpu 0x83,16384,rec_open = rec_open_without_aead + aead_open,2028.4,2026.2,-0.1%
+aes128gcm,ch_cfg.cpu 0x83,refill,65536,980.5,0.0150,66838.7,4.3,920.1,1047.3
+aes128gcm,ch_cfg.cpu 0x83,seal_aes_gcm,65536,7906.9,0.1206,8288.5,2.8,7482.8,8023.8
+aes128gcm,ch_cfg.cpu 0x83,open_aes_gcm,65536,7885.7,0.1203,8310.7,3.4,7380.6,7981.0
+aes128gcm,ch_cfg.cpu 0x83,aead_seal,65536,7875.0,0.1202,8322.0,3.1,7408.2,8023.1
+aes128gcm,ch_cfg.cpu 0x83,aead_open,65536,7842.7,0.1197,8356.3,3.7,7337.9,7958.3
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_in_place,65536,6363.1,0.0971,10299.4,3.7,6005.9,6454.3
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_shifted,65536,6340.5,0.0967,10336.1,3.1,6145.0,6430.5
+aes128gcm,ch_cfg.cpu 0x83,counter_blocks_in_place,65536,6367.7,0.0972,10292.0,0.9,6163.7,6463.5
+aes128gcm,ch_cfg.cpu 0x83,counter_blocks_shifted,65536,6325.7,0.0965,10360.3,1.4,6071.3,6448.7
+aes128gcm,ch_cfg.cpu 0x83,compute_tag,65536,4229.3,0.0645,15495.6,0.1,4080.2,4260.3
+aes128gcm,ch_cfg.cpu 0x83,ghash_data,65536,4172.0,0.0637,15708.4,0.6,3982.9,4222.5
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_tail_in_place,65536,-4.6,-0.0001,-14376363.3,-4270.2,,
+aes128gcm,ch_cfg.cpu 0x83,counter_mode_tail_shifted,65536,14.0,0.0002,4682449.3,761.7,,
+# check,aes128gcm,ch_cfg.cpu 0x83,65536,seal_aes_gcm = key_expansion + aead_seal + key_wipe,7906.9,7899.2,-0.1%
+# check,aes128gcm,ch_cfg.cpu 0x83,65536,open_aes_gcm = key_expansion + aead_open + key_wipe,7885.7,7867.0,-0.2%
+# check,aes128gcm,ch_cfg.cpu 0x83,65536,compute_tag = ghash_data + compute_tag_fixed,4229.3,4215.5,-0.3%
+aes256gcm,ch_cfg.cpu 0x83,rec_seal,16,93.9,5.8678,170.4,3.3,88.3,95.1
+aes256gcm,ch_cfg.cpu 0x83,refill,16,7.2,0.4529,2207.9,3.1,6.8,7.3
+aes256gcm,ch_cfg.cpu 0x83,rec_open,16,100.2,6.2638,159.6,3.0,95.3,102.3
+aes256gcm,ch_cfg.cpu 0x83,rec_seal_without_aead,16,23.1,1.4411,693.9,2.4,21.7,23.3
+aes256gcm,ch_cfg.cpu 0x83,rec_open_without_aead,16,21.7,1.3587,736.0,3.0,20.4,22.0
+aes256gcm,ch_cfg.cpu 0x83,key_expansion,0,11.2,,,3.0,10.5,11.3
+aes256gcm,ch_cfg.cpu 0x83,key_wipe,0,14.6,,,3.1,14.0,14.9
+aes256gcm,ch_cfg.cpu 0x83,seal_aes_gcm,16,93.6,5.8506,170.9,3.0,88.1,94.4
+aes256gcm,ch_cfg.cpu 0x83,open_aes_gcm,16,101.9,6.3716,156.9,3.4,97.1,104.3
+aes256gcm,ch_cfg.cpu 0x83,aead_seal,16,68.5,4.2822,233.5,2.9,64.5,68.8
+aes256gcm,ch_cfg.cpu 0x83,aead_open,16,79.3,4.9553,201.8,2.1,74.5,79.7
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_in_place,16,28.7,1.7911,558.3,3.1,27.8,29.0
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_shifted,16,28.7,1.7910,558.3,1.1,27.8,28.8
+aes256gcm,ch_cfg.cpu 0x83,counter_blocks_in_place,16,20.1,1.2558,796.3,0.3,19.5,20.3
+aes256gcm,ch_cfg.cpu 0x83,counter_blocks_shifted,16,20.1,1.2558,796.3,0.4,19.3,20.4
+aes256gcm,ch_cfg.cpu 0x83,compute_tag,16,59.0,3.6882,271.1,0.4,57.0,60.6
+aes256gcm,ch_cfg.cpu 0x83,ghash_data,16,22.4,1.4012,713.7,2.4,21.3,22.8
+aes256gcm,ch_cfg.cpu 0x83,compute_tag_fixed,0,42.9,,,0.8,40.4,43.2
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_tail_in_place,16,8.6,0.5349,1869.4,10.4,,
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_tail_shifted,16,8.6,0.5352,1868.6,3.8,,
+# check,aes256gcm,ch_cfg.cpu 0x83,16,seal_aes_gcm = key_expansion + aead_seal + key_wipe,93.6,94.3,+0.8%
+# check,aes256gcm,ch_cfg.cpu 0x83,16,open_aes_gcm = key_expansion + aead_open + key_wipe,101.9,105.1,+3.1%
+# check,aes256gcm,ch_cfg.cpu 0x83,16,compute_tag = ghash_data + compute_tag_fixed,59.0,65.3,+10.6%
+# check,aes256gcm,ch_cfg.cpu 0x83,16,rec_seal = rec_seal_without_aead + aead_seal,93.9,91.6,-2.5%
+# check,aes256gcm,ch_cfg.cpu 0x83,16,rec_open = rec_open_without_aead + aead_open,100.2,101.0,+0.8%
+aes256gcm,ch_cfg.cpu 0x83,rec_seal,1024,263.1,0.2569,3892.6,2.8,252.3,268.7
+aes256gcm,ch_cfg.cpu 0x83,refill,1024,15.9,0.0155,64355.0,2.3,15.2,16.2
+aes256gcm,ch_cfg.cpu 0x83,rec_open,1024,263.8,0.2577,3881.0,2.4,249.0,268.2
+aes256gcm,ch_cfg.cpu 0x83,rec_seal_without_aead,1024,33.9,0.0332,30162.4,1.1,31.9,34.4
+aes256gcm,ch_cfg.cpu 0x83,rec_open_without_aead,1024,21.7,0.0212,47102.2,0.0,20.5,21.9
+aes256gcm,ch_cfg.cpu 0x83,seal_aes_gcm,1024,260.2,0.2541,3935.1,3.2,245.2,263.9
+aes256gcm,ch_cfg.cpu 0x83,open_aes_gcm,1024,268.9,0.2626,3808.4,3.2,252.1,272.5
+aes256gcm,ch_cfg.cpu 0x83,aead_seal,1024,230.4,0.2250,4445.1,3.2,216.9,232.2
+aes256gcm,ch_cfg.cpu 0x83,aead_open,1024,241.2,0.2355,4245.9,3.5,226.5,243.5
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_in_place,1024,140.0,0.1367,7315.4,3.2,131.7,141.2
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_shifted,1024,140.1,0.1368,7309.0,3.3,132.2,142.4
+aes256gcm,ch_cfg.cpu 0x83,counter_blocks_in_place,1024,129.1,0.1261,7930.0,3.0,122.6,132.4
+aes256gcm,ch_cfg.cpu 0x83,counter_blocks_shifted,1024,129.2,0.1261,7927.6,3.1,121.6,129.8
+aes256gcm,ch_cfg.cpu 0x83,compute_tag,1024,156.5,0.1528,6542.5,3.0,148.1,158.2
+aes256gcm,ch_cfg.cpu 0x83,ghash_data,1024,98.7,0.0964,10378.2,4.8,93.8,100.1
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_tail_in_place,1024,10.9,0.0106,93989.0,33.9,,
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_tail_shifted,1024,11.0,0.0107,93228.5,59.4,,
+# check,aes256gcm,ch_cfg.cpu 0x83,1024,seal_aes_gcm = key_expansion + aead_seal + key_wipe,260.2,256.2,-1.6%
+# check,aes256gcm,ch_cfg.cpu 0x83,1024,open_aes_gcm = key_expansion + aead_open + key_wipe,268.9,267.0,-0.7%
+# check,aes256gcm,ch_cfg.cpu 0x83,1024,compute_tag = ghash_data + compute_tag_fixed,156.5,141.5,-9.6%
+# check,aes256gcm,ch_cfg.cpu 0x83,1024,rec_seal = rec_seal_without_aead + aead_seal,263.1,264.3,+0.5%
+# check,aes256gcm,ch_cfg.cpu 0x83,1024,rec_open = rec_open_without_aead + aead_open,263.8,262.9,-0.4%
+aes256gcm,ch_cfg.cpu 0x83,rec_seal,16384,2599.4,0.1587,6302.9,2.7,2494.1,2678.0
+aes256gcm,ch_cfg.cpu 0x83,refill,16384,230.3,0.0141,71132.3,3.1,222.1,242.3
+aes256gcm,ch_cfg.cpu 0x83,rec_open,16384,2360.3,0.1441,6941.4,5.3,2256.1,2428.6
+aes256gcm,ch_cfg.cpu 0x83,rec_seal_without_aead,16384,255.1,0.0156,64234.4,5.4,239.9,259.4
+aes256gcm,ch_cfg.cpu 0x83,rec_open_without_aead,16384,21.7,0.0013,753635.3,6.0,20.4,21.8
+aes256gcm,ch_cfg.cpu 0x83,seal_aes_gcm,16384,2426.2,0.1481,6753.0,6.0,2280.7,2447.8
+aes256gcm,ch_cfg.cpu 0x83,open_aes_gcm,16384,2409.6,0.1471,6799.5,6.5,2258.2,2438.1
+aes256gcm,ch_cfg.cpu 0x83,aead_seal,16384,2389.6,0.1458,6856.5,5.8,2248.0,2398.8
+aes256gcm,ch_cfg.cpu 0x83,aead_open,16384,2379.2,0.1452,6886.5,6.1,2232.0,2390.5
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_in_place,16384,1996.4,0.1218,8206.9,5.5,1893.9,2018.2
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_shifted,16384,2008.7,0.1226,8156.5,3.6,1889.3,2025.7
+aes256gcm,ch_cfg.cpu 0x83,counter_blocks_in_place,16384,2005.0,0.1224,8171.7,5.5,1885.9,2033.4
+aes256gcm,ch_cfg.cpu 0x83,counter_blocks_shifted,16384,1984.7,0.1211,8255.1,5.8,1876.6,2023.4
+aes256gcm,ch_cfg.cpu 0x83,compute_tag,16384,1127.0,0.0688,14538.3,5.9,1059.9,1134.8
+aes256gcm,ch_cfg.cpu 0x83,ghash_data,16384,1067.5,0.0652,15347.3,5.9,1004.2,1075.0
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_tail_in_place,16384,8.7,0.0005,1872875.2,551.7,,
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_tail_shifted,16384,24.1,0.0015,680175.8,223.7,,
+# check,aes256gcm,ch_cfg.cpu 0x83,16384,seal_aes_gcm = key_expansion + aead_seal + key_wipe,2426.2,2415.4,-0.4%
+# check,aes256gcm,ch_cfg.cpu 0x83,16384,open_aes_gcm = key_expansion + aead_open + key_wipe,2409.6,2405.0,-0.2%
+# check,aes256gcm,ch_cfg.cpu 0x83,16384,compute_tag = ghash_data + compute_tag_fixed,1127.0,1110.4,-1.5%
+# check,aes256gcm,ch_cfg.cpu 0x83,16384,rec_seal = rec_seal_without_aead + aead_seal,2599.4,2644.6,+1.7%
+# check,aes256gcm,ch_cfg.cpu 0x83,16384,rec_open = rec_open_without_aead + aead_open,2360.3,2400.9,+1.7%
+aes256gcm,ch_cfg.cpu 0x83,refill,65536,979.9,0.0150,66877.6,5.9,910.8,1019.4
+aes256gcm,ch_cfg.cpu 0x83,seal_aes_gcm,65536,9274.1,0.1415,7066.6,5.9,8724.9,9313.8
+aes256gcm,ch_cfg.cpu 0x83,open_aes_gcm,65536,9252.1,0.1412,7083.3,6.2,8680.2,9330.9
+aes256gcm,ch_cfg.cpu 0x83,aead_seal,65536,9235.4,0.1409,7096.2,5.9,8688.5,9276.7
+aes256gcm,ch_cfg.cpu 0x83,aead_open,65536,9198.4,0.1404,7124.7,6.2,8639.2,9292.8
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_in_place,65536,7962.4,0.1215,8230.7,5.7,7510.7,8012.5
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_shifted,65536,7965.0,0.1215,8228.0,6.0,7492.2,8024.6
+aes256gcm,ch_cfg.cpu 0x83,counter_blocks_in_place,65536,7983.1,0.1218,8209.4,6.0,7509.3,8056.8
+aes256gcm,ch_cfg.cpu 0x83,counter_blocks_shifted,65536,7873.9,0.1201,8323.2,5.9,7472.7,8019.2
+aes256gcm,ch_cfg.cpu 0x83,compute_tag,65536,4132.6,0.0631,15858.1,6.1,3980.3,4247.2
+aes256gcm,ch_cfg.cpu 0x83,ghash_data,65536,4171.4,0.0637,15710.8,5.9,3923.8,4199.5
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_tail_in_place,65536,-0.5,-0.0000,-134217728.0,-12598.4,,
+aes256gcm,ch_cfg.cpu 0x83,counter_mode_tail_shifted,65536,21.5,0.0003,3050957.6,375.8,,
+# check,aes256gcm,ch_cfg.cpu 0x83,65536,seal_aes_gcm = key_expansion + aead_seal + key_wipe,9274.1,9261.2,-0.1%
+# check,aes256gcm,ch_cfg.cpu 0x83,65536,open_aes_gcm = key_expansion + aead_open + key_wipe,9252.1,9224.2,-0.3%
+# check,aes256gcm,ch_cfg.cpu 0x83,65536,compute_tag = ghash_data + compute_tag_fixed,4132.6,4214.3,+2.0%
+aes128gcm,zig 0.16.0 std.crypto,zig_seal,1024,528.8,0.5164,1936.4,2.9,500.7,533.7
+aes128gcm,zig 0.16.0 std.crypto,zig_open,1024,556.7,0.5437,1839.4,1.7,539.9,569.1
+aes128gcm,zig 0.16.0 std.crypto,zig_seal,16384,4391.1,0.2680,3731.2,2.2,4252.8,4454.4
+aes128gcm,zig 0.16.0 std.crypto,zig_open,16384,4106.4,0.2506,3989.8,2.5,3881.8,4131.3
+aes128gcm,zig 0.16.0 std.crypto,zig_seal,65536,16090.5,0.2455,4073.0,4.8,15349.6,16345.7
+aes128gcm,zig 0.16.0 std.crypto,zig_open,65536,15868.5,0.2421,4129.9,6.0,14932.3,15983.7
+aes256gcm,zig 0.16.0 std.crypto,zig_seal,1024,609.2,0.5949,1681.0,1.6,573.1,617.5
+aes256gcm,zig 0.16.0 std.crypto,zig_open,1024,609.1,0.5948,1681.1,3.1,573.0,622.2
+aes256gcm,zig 0.16.0 std.crypto,zig_seal,16384,5416.5,0.3306,3024.8,1.7,5107.9,5452.8
+aes256gcm,zig 0.16.0 std.crypto,zig_open,16384,4992.4,0.3047,3281.8,2.8,4712.6,5069.2
+aes256gcm,zig 0.16.0 std.crypto,zig_seal,65536,21140.6,0.3226,3100.0,2.5,19934.3,21371.1
+aes256gcm,zig 0.16.0 std.crypto,zig_open,65536,19457.7,0.2969,3368.1,2.0,18301.4,19766.9
+chacha20poly1305,zig 0.16.0 std.crypto,zig_seal,1024,2834.7,2.7683,361.2,0.1,2666.2,2866.8
+chacha20poly1305,zig 0.16.0 std.crypto,zig_open,1024,2841.6,2.7750,360.4,0.0,2673.1,2872.8
+chacha20poly1305,zig 0.16.0 std.crypto,zig_seal,16384,37979.2,2.3181,431.4,0.1,36807.3,38287.8
+chacha20poly1305,zig 0.16.0 std.crypto,zig_open,16384,37977.9,2.3180,431.4,0.1,36817.7,38304.7
+chacha20poly1305,zig 0.16.0 std.crypto,zig_seal,65536,150302.0,2.2934,436.0,3.1,141421.9,151906.3
+chacha20poly1305,zig 0.16.0 std.crypto,zig_open,65536,150328.1,2.2938,436.0,2.0,141421.9,151270.8
+aes128gcm,OpenSSL 3.5.9,openssl_speed_aead_seal,16,140.4,8.7736,114.0,0.7,,
+aes128gcm,OpenSSL 3.5.9,openssl_speed_aead_open,16,179.4,11.2141,89.2,1.0,,
+aes256gcm,OpenSSL 3.5.9,openssl_speed_aead_seal,16,148.7,9.2931,107.6,0.7,,
+aes256gcm,OpenSSL 3.5.9,openssl_speed_aead_open,16,187.6,11.7254,85.3,2.0,,
+aes128gcm,OpenSSL 3.5.9,openssl_speed_aead_seal,1024,261.3,0.2552,3918.6,0.7,,
+aes128gcm,OpenSSL 3.5.9,openssl_speed_aead_open,1024,302.1,0.2950,3389.9,0.8,,
+aes256gcm,OpenSSL 3.5.9,openssl_speed_aead_seal,1024,291.1,0.2842,3518.2,0.5,,
+aes256gcm,OpenSSL 3.5.9,openssl_speed_aead_open,1024,335.0,0.3272,3056.3,1.0,,
+aes128gcm,OpenSSL 3.5.9,openssl_speed_aead_seal,16384,2084.0,0.1272,7861.9,0.8,,
+aes128gcm,OpenSSL 3.5.9,openssl_speed_aead_open,16384,2120.0,0.1294,7728.1,0.5,,
+aes256gcm,OpenSSL 3.5.9,openssl_speed_aead_seal,16384,2506.5,0.1530,6536.7,0.4,,
+aes256gcm,OpenSSL 3.5.9,openssl_speed_aead_open,16384,2502.0,0.1527,6548.5,0.4,,
+chacha20poly1305,OpenSSL 3.5.9,openssl_speed_aead_seal,16384,9212.8,0.5623,1778.4,0.3,,
+chacha20poly1305,OpenSSL 3.5.9,openssl_speed_aead_open,16384,9244.6,0.5642,1772.3,2.7,,

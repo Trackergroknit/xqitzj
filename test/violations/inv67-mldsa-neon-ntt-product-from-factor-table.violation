@@ -1,0 +1,17 @@
+invariant: INV-67
+file: src/mldsa_neon_ntt.h
+catches: test/docker-aes-runtime-qemu.sh mldsa-vector
+reason: the inverse block pass loads the halved twisted values of its
+  span-4 factors from mldsa_zetas.h's table of the factors, in place of
+  mldsa_zetas_halved.h. SQRDMULH then writes a quotient that is not the
+  loop's, and the butterflies of span 4 leave values the loops do not
+  compute (docs/decisions.md 313 as amended, and 360). Only an arm64
+  compiler reads the line, so the script builds
+  bin/mldsa_vector_equiv_test for arm64 and runs it under qemu-aarch64.
+  The lane skips without docker, and this then reports unguarded rather
+  than caught.
+
+--- old
+    int32x4x2_t zh4 = vld2q_s32(zetas_halved + 56 - 2 * first);
+--- new
+    int32x4x2_t zh4 = vld2q_s32(zetas + 56 - 2 * first);

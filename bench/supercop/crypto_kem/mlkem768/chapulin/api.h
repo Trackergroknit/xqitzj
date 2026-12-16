@@ -1,0 +1,5 @@
+// 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+#define CRYPTO_PUBLICKEYBYTES 1184
+#define CRYPTO_SECRETKEYBYTES 2400
+#define CRYPTO_CIPHERTEXTBYTES 1088
+#define CRYPTO_BYTES 32

@@ -1,0 +1,13 @@
+invariant: INV-46
+file: src/mlkem.c
+catches: test/mlkem-builds.sh
+reason: mlkem.c's reduction names mlkem_poly.c's loop in a host object, so
+  every session runs it one coefficient at a time. Nothing else objects:
+  the loop computes the same coefficients, and only the time is wrong.
+  The script compiles mlkem.c as a host object does and requires it to
+  call mlk_vector_reduce and not mlk_poly_reduce.
+
+--- old
+#define mlk_reduce mlk_vector_reduce
+--- new
+#define mlk_reduce mlk_poly_reduce

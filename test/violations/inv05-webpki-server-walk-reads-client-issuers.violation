@@ -1,0 +1,14 @@
+invariant: INV-5
+file: src/webpki.c
+catches: webpki_chain_test
+reason: the walk over a server's chain reads each issuer under the arm of a
+  client's chain, so an intermediate restricted to client certificates
+  issues a server's leaf (docs/decisions.md 263). bin/webpki_chain_test's
+  corpus row issuer_eku_client_only objects.
+
+--- old
+                              rfc5280 ? WEBPKI_ARM_ISSUER_RFC5280 : WEBPKI_ARM_ISSUER,
+                              WEBPKI_ARM_ISSUER,
+--- new
+                              rfc5280 ? WEBPKI_ARM_ISSUER_RFC5280 : WEBPKI_ARM_CLIENT_ISSUER,
+                              WEBPKI_ARM_CLIENT_ISSUER,

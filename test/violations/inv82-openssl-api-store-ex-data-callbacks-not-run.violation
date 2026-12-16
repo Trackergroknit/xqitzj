@@ -1,0 +1,9 @@
+invariant: INV-82
+file: openssl/x509_store.c
+catches: test/openssl-api-check.sh
+reason: X509_STORE_new runs no new_func of the X509_STORE class.
+
+--- old
+    (void)CRYPTO_new_ex_data(CRYPTO_EX_INDEX_X509_STORE, store, &store->ex_data);
+--- new
+

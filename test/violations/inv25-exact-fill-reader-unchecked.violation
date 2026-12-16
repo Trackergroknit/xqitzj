@@ -1,0 +1,23 @@
+invariant: INV-25
+file: src/handshake_post.c
+catches: test/lint-exact-fill.sh
+reason: handle_ticket opens an rbuf over the message and drops the only
+  rb_left call on it, which is the shape lint-exact-fill reports. The
+  unit binary objects to this mutant too, because the NewSessionTicket
+  boundary pair covers this reader; the lint is what reports the shape in
+  a reader whose boundary test nobody has written yet.
+
+--- old
+    rb_skip(&r, ext_len);
+#endif
+    if (r.err || rb_left(&r) != 0) {
+        *alert = ALERT_DECODE_ERROR;
+        return CH_EPROTO;
+    }
+--- new
+    rb_skip(&r, ext_len);
+#endif
+    if (r.err) {
+        *alert = ALERT_DECODE_ERROR;
+        return CH_EPROTO;
+    }

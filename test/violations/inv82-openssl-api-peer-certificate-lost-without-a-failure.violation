@@ -1,0 +1,13 @@
+invariant: INV-82
+file: openssl/ssl_peer.c
+catches: test/openssl-api-check.sh
+reason: An allocation fails while the layer copies the server's certificates,
+  and the handshake completes all the same. The program then holds a
+  connection with no certificate, which OpenSSL never gives it.
+
+--- old
+    if (failed) {
+        // chapulin's walk takes
+--- new
+    if (failed && s->peer_room != NULL) {
+        // chapulin's walk takes

@@ -1,0 +1,9 @@
+invariant: INV-91
+file: src/webpki.c
+catches: webpki_chain_test
+reason: The walk keeps the leaf's answer on its values alone, so it takes the path of
+  issuer_bad_distribution_points, whose intermediate holds an INTEGER for a DistributionPoint.
+
+--- old
+        values_refused |= (uint8_t)(issuer.values != WEBPKI_VALUES_HOLD);
+--- new

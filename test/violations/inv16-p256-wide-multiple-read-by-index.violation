@@ -1,0 +1,20 @@
+invariant: INV-16
+file: src/p256_wide_mul.c
+catches: test/lint-invariants.sh
+reason: multiple_select loads the one multiple of the peer's point its
+  digit names, so the address of the load is three bits of the key
+  exchange's private scalar, and the cache line it touched says which.
+  The value is right, so the vectors, the equivalence binary and the
+  proofs all pass, and the branch count falls. The Semgrep rule
+  inv-16-p256-wide-no-subscript-by-digit refuses the subscript.
+
+--- old
+static void multiple_select(p256_wide_affine *o, const p256_wide_affine row[ENTRIES],
+                            uint64_t index) {
+    word_pair x_low = {0, 0};
+--- new
+static void multiple_select(p256_wide_affine *o, const p256_wide_affine row[ENTRIES],
+                            uint64_t index) {
+    *o = row[index];
+    return;
+    word_pair x_low = {0, 0};

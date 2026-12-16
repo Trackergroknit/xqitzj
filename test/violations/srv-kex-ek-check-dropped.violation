@@ -1,0 +1,19 @@
+invariant: INV-14
+file: src/srv_kex.c
+catches: srv_flight_test
+reason: the server ignores the verdict of FIPS 203 section 7.2's modulus
+  check on the client's encapsulation key. mlkem_encaps_derand writes
+  nothing for a key with a coefficient at or above the modulus, so the
+  server sends a ServerHello around whatever the stack held and keys the
+  handshake from a shared secret nobody encapsulated. RFC 10024 has the
+  server abort with illegal_parameter, and test_flight_hybrid_refusals
+  requires it at 0xfff and at 3329 and requires 3328 to pass, as
+  test_flight_mlkem1024_refusals does at rank 4.
+
+--- old
+    int refused = mlkem_encaps_derand_rank(CH_CFG_CPU(h->t->cfg), widemul_answer(&h->t->cfg), rank,
+                                           share, h->mlkem_ss, key, m);
+--- new
+    int refused = 0;
+    (void)mlkem_encaps_derand_rank(CH_CFG_CPU(h->t->cfg), widemul_answer(&h->t->cfg), rank,
+                                   share, h->mlkem_ss, key, m);

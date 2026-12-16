@@ -1,0 +1,13 @@
+invariant: INV-14
+file: src/tcp_nonblocking.c
+catches: webpki_resume_tcp_nonblocking
+reason: ch_tcp_init never writes ch_tls.ticket_config_hash in a webpki
+  build, so the tickets a tcp-nonblocking session receives are bound to an
+  all-zero hash and none resumes the configuration that received it.
+  The received-ticket rows object.
+
+--- old
+    if (r->t.takes_tickets) {
+        webpki_ticket_config_hash(CH_CFG_CPU(r->t.cfg), cfg, r->t.ticket_config_hash);
+    }
+--- new

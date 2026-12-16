@@ -1,0 +1,11 @@
+// 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+// mlkem_poly.c and poly1305.c as their native
+// copies, with the entries widemul.h dispatches to under
+// test/widemul_count_names.h's second names (test/widemul_runtime_count.h).
+// The two define no static name twice, so one unit holds them.
+#include "widemul_native.h"
+
+#include "widemul_count_names.h"
+
+#include "mlkem_poly.c"
+#include "poly1305.c"

@@ -1,0 +1,9 @@
+invariant: INV-85
+file: src/x509_fields_values.c
+catches: x509_fields_test
+reason: An OBJECT IDENTIFIER of no byte reads as an identifier.
+
+--- old
+    if (bytes == NULL || !x509_object_identifier_ok(bytes, len)) {
+--- new
+    if (bytes == NULL || (len != 0 && !x509_object_identifier_ok(bytes, len))) {

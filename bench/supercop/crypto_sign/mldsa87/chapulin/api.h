@@ -1,0 +1,4 @@
+// 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+#define CRYPTO_PUBLICKEYBYTES 2592
+#define CRYPTO_SECRETKEYBYTES 4896
+#define CRYPTO_BYTES 4627

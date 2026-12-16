@@ -1,0 +1,14 @@
+invariant: INV-13
+file: src/tcp_read.c
+catches: tcp_nonblocking_loop_test
+reason: ch_read_in_place takes the record that starts a message in parts and
+  keeps none of its bytes, so the session reads the rest of the message
+  as a message of its own, and loses the ticket or dies on a legal peer
+  (RFC 9846 §5.1, docs/decisions.md 250).
+
+--- old
+    size_t took = 0;
+    fill_held(t, rest, left, left, &took);
+    return CH_OK;
+--- new
+    return CH_OK;

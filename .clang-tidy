@@ -1,0 +1,107 @@
+# Fix-or-drop policy: a check whose findings are all intentional gets
+# disabled here with a reason, never nolint'd in the code.
+#
+# Disabled and why:
+# - readability-magic-numbers: TLS wire constants, rotation counts, and
+#   field-arithmetic radices are the domain; naming each would hurt more.
+# - readability-identifier-length: a, b, r, h, t, i are idiomatic in
+#   crypto field arithmetic and byte loops.
+# - readability-implicit-bool-conversion: plain-C truthiness is house style.
+# - bugprone-easily-swappable-parameters: (key, nonce), (in, out) pairs are
+#   the natural crypto API; tests and vectors catch swaps immediately.
+# - clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling:
+#   recommends Annex K _s functions that glibc, macOS, and newlib never
+#   shipped; bounds live in the rbuf/wbuf layers instead.
+# - bugprone-suspicious-include: test/unit_test.c and proof harnesses include
+#   the .c files under test on purpose, to reach static internals.
+# - misc-include-cleaner: reasons about textual includes, not POSIX
+#   contracts; false-positives on umbrella headers.
+# - bugprone-not-null-terminated-result: assumes a memcpy from a string
+#   should produce a C string. hkdf assembles length-prefixed binary wire
+#   fields from label text; a terminator byte there would corrupt the
+#   encoding. Fires on Linux builds of clang-tidy 22 and not on macOS
+#   builds of the same version, so this is the check's judgment, not a
+#   version gap.
+# - bugprone-signed-bitwise: clang-tidy 23 flags a bitwise operator when an
+#   operand has a signed type before any implicit conversion, and an int
+#   constant counts as one. Most of its findings in this tree are such a
+#   constant used as a shift count or a mask: the 8 in `(uint8_t)(n >> 8)`
+#   is one. In the files written in intrinsics, which no harness compiles,
+#   every finding is of that kind: a positive shift count. Most of the rest
+#   are int values that cannot be negative, such as a loop counter or the
+#   int result of an operation on uint8_t or uint16_t values. The others are
+#   signed on purpose, in the crypto cores: x25519.c's `fe` words are
+#   int64_t, ML-KEM's polynomial coefficients are int16_t, and several
+#   functions, x25519.c's `cswap` among them, build a mask by an arithmetic
+#   right shift of a sign bit, so no branch depends on that bit. ct.h's
+#   `ct_widemul_s` shifts a signed operand right to sign-extend its high
+#   half. C11 leaves a right shift of a negative value to the
+#   implementation, and gcc and clang define it as an arithmetic shift. A
+#   left shift of a negative value is undefined, which is why x25519.c's
+#   `carry` converts `c` to uint64_t before it shifts `c` left, as the
+#   comment there says.
+#   CBMC looks for the undefined cases instead: proof/run.sh's `full` check
+#   set turns on its undefined-shift and signed-overflow checks. This disable
+#   depends on the claim INV-47 in docs/invariants.md states. Every shipped
+#   source is compiled by a harness launched with that set, or someone read
+#   it and recorded what holds its signed arithmetic, or it is a copy: the
+#   text of a source of either kind, compiled once more under a header of
+#   renames. tools/proof-cover.py lists the hand audits in `AUDITED` and the
+#   copies in `COPIES`, and `make lint-proof-cover` runs it. A harness proves
+#   only the calls it drives, at its bound, and docs/verification.md states
+#   which those are.
+# - readability-trailing-comma: 138 findings, every one cosmetic, and its
+#   automatic fix is unsafe on this tree. Most of them sit in test vector
+#   headers, which do not parse standalone -- they read identifiers the
+#   including .c file declares -- so clang-tidy builds a broken AST and applies
+#   its fix at the wrong offset. Run against test/x509_chain_tests.h it turned
+#   `size_t n = put_entry(...)` into `sizeof n = put_entry(...)`. Applying 138
+#   style edits by hand across the vector tables buys nothing a reader values,
+#   and clang-format, which is this tree's formatting authority, has no opinion
+#   on the trailing comma either way.
+# - clang-analyzer-optin.taint.GenericTaint: new in clang-tidy 23, and it can
+#   only ever fire outside the library. chapulin makes no system call at all --
+#   the caller supplies every I/O callback -- so no shipped source calls
+#   execl, system or popen. Its one finding is the execl in
+#   test/diff_driver.h's `spawn_spec`, which runs the Lean spec binary that
+#   test/diff_test.c's `main` takes from argv[1], or
+#   spec/lean/.lake/build/bin/diffspec when there is none. That is the
+#   developer naming a path on their own command line.
+# - readability-math-missing-parentheses: byte-packing indices like
+#   p[4 * i + 1] saturate this codebase; the precedence is grade-school and
+#   the parens would be pure noise.
+# softmul.c is excluded from diagnostics rather than any check being
+# disabled. It must define __mulsi3 and __muldi3 -- the names the compiler
+# emits, so they replace the runtime library's on a core with no hardware
+# multiplier -- and those are reserved identifiers with external linkage by
+# necessity. bugprone-reserved-identifier and misc-use-internal-linkage stay
+# on for every other file; the test includes the unit, so the exclusion has
+# to be by path rather than by target.
+ExcludeHeaderFilterRegex: 'softmul\.c'
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  misc-*,
+  performance-*,
+  portability-*,
+  readability-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-not-null-terminated-result,
+  -bugprone-signed-bitwise,
+  -bugprone-suspicious-include,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  -clang-analyzer-optin.taint.GenericTaint,
+  -misc-include-cleaner,
+  -readability-identifier-length,
+  -readability-implicit-bool-conversion,
+  -readability-magic-numbers,
+  -readability-math-missing-parentheses,
+  -readability-trailing-comma
+WarningsAsErrors: '*'
+CheckOptions:
+  readability-function-cognitive-complexity.Threshold: '15'
+  # Without this, the if inside every expanded CHECK() dominates the test
+  # functions' scores; production macros here contain no control flow.
+  readability-function-cognitive-complexity.IgnoreMacros: 'true'

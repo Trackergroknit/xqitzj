@@ -1,0 +1,12 @@
+# arm-none-eabi-gcc (Arm GNU Toolchain 16.2.Rel1 (Build arm-16.56)) 16.2.1 20261201; -mcpu=cortex-m3 -mthumb -O2; qemu-system-arm mps2-an385; native_insns adds -DCH_NATIVE_WIDEMUL
+op,insns,native_insns
+sha256_1kib,57639,57639
+hkdf_expand_label_32b,19980,19980
+aead_seal_1kib,71268,38577
+x25519_scalarmult,24370904,12897833
+p256_ecdsa_verify,26343744,26343744
+rsa_pss_verify_3072,8422683,8422683
+mlkem_keygen,966978,966978
+mlkem_decaps,1197239,1158262
+handshake_crypto,57797143,34851001
+handshake_crypto_pq,61022873,38037754
